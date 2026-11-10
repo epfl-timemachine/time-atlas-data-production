@@ -42,7 +42,7 @@ present in the image.
 The build ends with a smoke test that mirrors the modeling agent's start-up
 probe: it imports `geopandas`, `rasterio` and `timeatlas`, checks that
 `RDECollection` exposes `aggregate_observations_into_points_of_interest`,
-`produce_area_from_current_extent`, `save_rde_to_files` and `validate_data`, and
+`save_rde_to_files` and `validate_data`, and
 checks that `AGENTS.md` and the pre-production-analysis and output-file-format
 skills are present and non-empty under `/workspace`. The build fails if any of
 them is missing. It also verifies and loads the vendored RDE schemas against
@@ -185,17 +185,18 @@ Then
 # Data Model & Data Production
 The data model is quite simple and generic, having only 8 data classes, most of which share a similar set of core attributes. The principle of this modeling is to highlight the most common characteristics of any set of data that could be visualized in the Time Atlas interface and generalize them into simple entities class, hereby called "Research Data Entities". At the same time, this model expects each of those entities to record as much heterogeneous and specific metadata as posisble from the original historical source in a way that both the backend and the frontend are aware of dataset-level idiosyncracies. Correctly displaying, indexing and manipulating specific metadata are documented in "configuration" objects describing technical information for both a backend and frontend system on how to parse, disperse and process those informations. Only layers and dataset are concerned by those so-called "configuration" objects.
 
-![alt text](TimeAtlasDataModelV2.png "Schema of the data model")
+![alt text](schemas/TimeMachineDataModel261106.png "Schema of the data model")
 
-[The data model can be consulted in a schema form here.](https://drive.google.com/file/d/1EIOD5CXVXQbVtyl8GyjySE-XnqohTbvL/view)
+![alt text](schemas/TimeMachineDataModel261106.values.png "Description of special attributes of the schema")
+
 
 Instances of data generated through this model are related using numerical identifier : each entity has a unique UUID, and references to other instances of data within one entity's set of parameters are done through their UUID. When ingested in the backend, those UUID are transformed into URL, making the interconnection between the entities work in a loose linked-data fashion. The UUID generated is still part of the generated URL. URL are not used in the data generation part, as the data is agnostic to the API domain through which it is eventually accessed.
 
 At first glance, the name of the fields holding the relationship between the entities might seems a bit inconsistent, they however follow a systemic logic that tries to semantically represent the cardinality of the relationship:
 * Exactly one (1): semantic of the singular RDE type's name. (HR => Dataset (`dataset`), Obs => HR (`historical_record`), Obs => Dataset (`dataset`), Layer => Map (`map`))
 * One or Zero (< 2): semantic of the `part_of_<rde_type>` (Obs => PoI (`part_of_point_of_interest`) , Geometry => Layer (`part_of_layer`))
-* Zero or Many: semantic of `has_<type-plural>` (HR => Obs (`has_observations`), Obs => Geometries (`has_geometries`), Dataset => Area (`has_areas`))
-* Obligatory Many (> 0): semantic of the RDE type's name to the plural (Maps => Layers (`layers`), Map => Area (`areas`))
+* Zero or Many: semantic of `has_<type-plural>` (HR => Obs (`has_observations`), Obs => Geometries (`has_geometries`))
+* Obligatory Many (> 0): semantic of the RDE type's name to the plural (Maps => Layers (`layers`))
 
 
 ## Research Data Entities (RDE)
@@ -208,7 +209,6 @@ There are eight classes of RDE to be manipulated through both the frontend and t
 * Dataset
 * Map
 * Layer
-* Area
 
 Each of these entities have specific set of properties which are described in the corresponding section down below, however they may share some fields described below:
 
@@ -216,15 +216,15 @@ Each of these entities have specific set of properties which are described in th
 ```json
 {
     "id": "<uuid>",
-    "rde_type": "[historical_record, poi, observation, geometry, dataset, map, layer, layer_configuration, area]",
+    "rde_type": "[historical_record, poi, observation, geometry, dataset, map, layer, layer_configuration]",
     "start_time": "<begin_date>",
     "end_time": "<end_date>",
     
 }
 ```
 
-* `id`: string, universal unique identifier of the resource. At the moment, the UUID are generated from a [uuidv5](https://en.wikipedia.org/wiki/Universally_unique_identifier#Versions_3_and_5_(namespace_name-based)) algorithm to which a custom dataset-based namespace and a unique deterministic identifier stemming from the data. If possible, the UUID generated should be deterministic with respect to the namespace and identifier given, so that new version of the dataset share as similar identifiers as possible. The dataset, areas, maps and layers entities also hold an `slug` parameter in addition, as they benefit from having a human readable identifier.
-* `rde_type`: the type of the RDE according to the data model. Possible values are therefore `poi`, `historical_record`, `observation`, `geometry`, `dataset`, `map`, `layer`, `layer_configuration` and `area`.
+* `id`: string, universal unique identifier of the resource. At the moment, the UUID are generated from a [uuidv5](https://en.wikipedia.org/wiki/Universally_unique_identifier#Versions_3_and_5_(namespace_name-based)) algorithm to which a custom dataset-based namespace and a unique deterministic identifier stemming from the data. If possible, the UUID generated should be deterministic with respect to the namespace and identifier given, so that new version of the dataset share as similar identifiers as possible. The dataset, maps and layers entities also hold an `slug` parameter in addition, as they benefit from having a human readable identifier.
+* `rde_type`: the type of the RDE according to the data model. Possible values are therefore `poi`, `historical_record`, `observation`, `geometry`, `dataset`, `map`, `layer`, and `layer_configuration`.
 * `start_time` and `end_time`: datetime values formatted in string following the ISO 8601 representing the range for the time existence of the current RDE, denoting the starting and ending point of existence. **Not all RDE have time data**, currently it concerns HR, dataset, maps and layers, but as it is a common field in more than one type or RDE it is explained here.
 
 
@@ -329,25 +329,6 @@ A "Geometry" entity is the mathematical representation of a physical location de
 * `coordinates`: list of GPS coordinates that forms the vertices of the shape to be drawn on the map.
 * `has_layer`: optional UUID of the layer the geometry belongs to.
 
-### Area
-```json
-{
-    "id": "<uuid>",
-    "rde_type": "area",
-    "slug": "<ad hoc label>",
-    "name": "<multilingual text>",
-    "geometry": { 
-        "type": "[Polygon, LineString, Point, MultiPolygon, MultiLineString]",
-        "coordinates": [  
-            [ 12.3433387, 45.4382745 ], 
-            [ 12.3432396, 45.4382918 ],
-            "..."
-        ]
-    } 
-}
-```
-The area is a special geometric entity that represents the boundary of a specific geographical entity, wether it is a continent, country, city, or ad-hoc administrative zone. It is useful to index maps and datasets to ad-hoc curated areas in the the Time Atlas.
-
 ### Dataset
 
 The "Dataset" entity represents a homogeneous collection of information that has been ingested in the Time Machine system. It represents the link between the research data and its numerical expression and exploitation, allowing user to have access to meta/paradata on the dataset level. The entitiy is tied to operational configuration describing how the entities forming the dataset should be handled and served through an information system.
@@ -373,12 +354,6 @@ The "Dataset" entity represents a homogeneous collection of information that has
         "<url2>",
         "..."
     ],
-    "has_areas": [
-        "<area_link_1>",
-        "<area_link_2>",
-        "...",
-        "<area_link_N>",
-    ],
     "version": "<version number>",
     "configuration": "<link/embedding to corresponding operational entity>"
 }
@@ -389,7 +364,6 @@ The "Dataset" entity represents a homogeneous collection of information that has
 * `creation_time`: timestamp indicating the precise moment the current version of the dataset was created. Useful for debugging purpose.
 * `version`: short numeric-like text attributed to the dataset to denote its current version. Should be formatted in "X.Y.Z" Whenever some data is changed in any of the constituents of the dataset, it should be udated. If a a dataset is at version "1.0.0" and only small textual changes happen in its HRs for instance, it is a minor adjustement, only the smalles part of the version is incremented ("1.0.0" => "1.0.1"). If some new data points or fields have been added to the dataset while keeping its structure generally the same, it is a normal adjustement, the middle part of the version is updated ("1.0.0" => "1.1.0"). If the way the data is structured on the RDE classes is changed, it is a major adjustement and the first part of the version number is updated ("1.0.0" => "2.0.0"). 
 * `sources`: List of UUIDs, when available, should link to the sources used to produce the dataset. It references IIIF manifests (of single document, or collection of documents).
-* `has_areas`: all areas the dataset is related to. Can be empty.
 * `configuration`: operational entity holding the metadata configuration for the HRs from this dataset. Cf. "Dataset configuration" subsection from the "Operotinal Entities" section below.
 
 ### Map
@@ -416,13 +390,7 @@ The "Map" entity represents a group of geographical layers stemming from a singl
       "<layer_uuid2>",
       "...",
       "<layer_uuidN>"
-    ],
-    "areas": [
-        "<area_link_1>",
-        "<area_link_2>",
-        "...",
-        "<area_link_N>",
-    ],
+    ]
 }
 ```
 * `slug`: short string identifying the map.
@@ -431,7 +399,6 @@ The "Map" entity represents a group of geographical layers stemming from a singl
 * `layers`: list of UUIDs from layers that are derived from the current Map.
 * `thumbnail`: URL that links to an image following the IIIF protocol to be displayed on the frontend as the thumbnail for the map.
 * `version`: version label of the current map. Follows the same principle as described in the dataset object.
-* `areas`: all areas the dataset is related to. A map must necesseraily be tied to at least one area (the list cannot be empty).
 
 ### Layer
 A layer is a synthetic derivation from a map stemming either from a vectorization of a specific type of content from the map, or from the actual digital facsimile of the map. It is basically an abstraction of the objects that the user can manipulate to display as a 2D planar field in the interface. It is described by the following base set of fields:
