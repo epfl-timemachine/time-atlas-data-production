@@ -1,0 +1,36 @@
+Name – person or business name as printed in the almanac
+Address – raw address text as extracted from the page
+Location – secondary/contextual location text (parish, landmark, etc.), when present
+occupation – final merged occupation field (combines Category/Role/Profession into one value)
+occupation_category_k10 – occupation grouped into 10 broad categories via clustering
+occupation_category_tokenised_k10 – same 10-category grouping, using a normalized/tokenized version of the occupation text
+Category – raw "type of business" field as extracted (pre-merge)
+Profession – raw profession field as extracted (pre-merge)
+Role – raw job title/role field as extracted (pre-merge)
+Additional Info – any extra descriptive text captured alongside the entry
+matched_lat / matched_lon – final geocoded coordinates
+geocoding_tier – which method resolved the coordinates (1–3 = direct sestiere/parish match, 1b/2b = civic-number recheck, 4 = LLM-resolved ambiguous case, 6/6f = Nominatim API match, 8 = interpolated from nearby doors, 9/10 = recovered via field-reconciliation geocoding)
+civic_num – street/civic number parsed from the address
+civic_lett – civic number suffix letter, when present (e.g. the "A" in "1098-A")
+sestiere_parsed – sestiere (Venice district) as read directly from the address/location text
+parish_parsed – parish name as read directly from the address/location text
+sestiere_implied – flag: sestiere was inferred from a well-known landmark name rather than an explicit match
+matched_parish / matched_sestiere – parish/sestiere as confirmed by the geocoding match itself (not just parsed text)
+matched_lett – civic letter as confirmed by the geocoding match
+all_doors – alternate nearby door/entrance candidates considered during matching
+match_confidence – label describing how the coordinate match was obtained
+match_note – free-text note on the match (flags, caveats, method detail)
+page_num – almanac page the entry came from
+section – which part of the almanac the page belongs to (e.g. government, industria, religious)
+source_file – which pipeline output file this row originally came from
+
+
+Github link: 
+https://github.com/epfl-timemachine/venice-1947-commercial-directory
+
+
+Dataset paradata:
+A research pipeline that extracts, cleans, and geocodes structured data from a 1947 Venetian commercial almanac (575 scanned pages). It turns page scans into a geocoded, occupation-classified dataset of businesses and residents for spatial analysis.
+
+Dataset description:
+Digitized dataset from the 1947 commercial directory of Venice. Contains information on names, professions and business locations of registered workers across the city. Information geolocated by machine learning algorithms. Semi-automatic checking. Dataset created at EPFL.

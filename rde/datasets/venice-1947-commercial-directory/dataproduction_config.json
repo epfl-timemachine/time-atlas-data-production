@@ -1,0 +1,190 @@
+{
+    "UUID_NAMESPACE": "https://timemachine.epfl.ch/venice/venice-1947-commercial-guide",
+    "TIMERANGE_MINIMUM": 19470101,
+    "TIMERANGE_MAXIMUM": 19471231,
+    "AREA_LOCS": [
+        "../../areas/data/city-venice-area.json",
+        "../../areas/data/country-italy-area.json"
+    ],
+    "DATASET_CONFIGURATION": {
+        "slug": "venice-1947-commercial-guide",
+        "name": {
+            "en": ["1947 – Commercial Guide of Venice and its Province"],
+            "it": ["1947 – Guida commerciale di Venezia e provincia"],
+            "fr": ["1947 – Guide commercial de Venise et de sa province"],
+            "de": ["1947 – Handelsführer von Venedig und seiner Provinz"]
+        },
+        "display_thumbnail": true,
+        "external_source": true,
+        "dataset_metadata_config": {
+            "description": {
+                "type": "STRING",
+                "display_label": {
+                    "en": ["Description"],
+                    "it": ["Descrizione"],
+                    "fr": ["Description"],
+                    "de": ["Beschreibung"]
+                },
+                "value": {
+                    "en": ["Digitized commercial entries from the 1946–1947 Guide of Venice and its Province. The dataset records people and businesses, their activities, addresses, directory sections, and geocoded locations within Venice."],
+                    "it": ["Voci commerciali digitalizzate dalla Guida di Venezia e provincia del 1946–1947. Il dataset registra persone e imprese, le loro attività, gli indirizzi, le sezioni della guida e le localizzazioni geocodificate a Venezia."],
+                    "fr": ["Entrées commerciales numérisées du Guide de Venise et de sa province de 1946–1947. Le jeu de données documente les personnes et entreprises, leurs activités, leurs adresses, les sections du guide et leurs localisations géocodées à Venise."],
+                    "de": ["Digitalisierte Gewerbeeinträge aus dem Handelsführer von Venedig und seiner Provinz 1946–1947. Der Datensatz dokumentiert Personen und Unternehmen, Tätigkeiten, Adressen, Verzeichnisabschnitte und geokodierte Standorte in Venedig."]
+                }
+            },
+            "paradata": {
+                "type": "STRING",
+                "display_label": {
+                    "en": ["Paradata"],
+                    "it": ["Paradata"],
+                    "fr": ["Paradonnées"],
+                    "de": ["Paradaten"]
+                },
+                "value": {
+                    "en": ["Directory text was extracted computationally from digitized pages and normalized into commercial-entry fields. Occupations were merged and clustered with machine-learning methods. Locations were resolved through a mixed geocoding pipeline using civic-number and parish rules, language-model-assisted disambiguation, Nominatim, interpolation, and limited manual-assisted recovery. Each record retains the method tier, confidence label, and geocoding note."],
+                    "it": ["Il testo della guida è stato estratto computazionalmente dalle pagine digitalizzate e normalizzato in campi per le voci commerciali. Le occupazioni sono state unite e raggruppate con metodi di apprendimento automatico. Le località sono state risolte con una pipeline mista basata su numeri civici e parrocchie, disambiguazione assistita da modelli linguistici, Nominatim, interpolazione e recupero limitato con assistenza manuale. Ogni record conserva il livello del metodo, l'indicatore di confidenza e la nota di geocodifica."],
+                    "fr": ["Le texte du guide a été extrait informatiquement des pages numérisées et normalisé en champs d'entrées commerciales. Les professions ont été fusionnées et regroupées par des méthodes d'apprentissage automatique. Les lieux ont été résolus par une chaîne de géocodage mixte combinant règles de numéros civiques et de paroisses, désambiguïsation assistée par modèle de langage, Nominatim, interpolation et récupération ponctuelle assistée manuellement. Chaque enregistrement conserve le niveau de méthode, l'indicateur de confiance et la note de géocodage."],
+                    "de": ["Der Text des Verzeichnisses wurde rechnergestützt aus den digitalisierten Seiten extrahiert und in Felder für Gewerbeeinträge normalisiert. Berufe wurden mit Verfahren des maschinellen Lernens zusammengeführt und gruppiert. Orte wurden durch eine gemischte Geokodierung aus Hausnummern- und Pfarrregeln, sprachmodellgestützter Disambiguierung, Nominatim, Interpolation und begrenzter manueller Unterstützung bestimmt. Jeder Datensatz bewahrt Methodenstufe, Vertrauensangabe und Geokodierungsnotiz."]
+                }
+            },
+            "original_title": {
+                "type": "STRING",
+                "display_label": {
+                    "en": ["Original title"],
+                    "it": ["Titolo originale"]
+                },
+                "value": {
+                    "en": ["Guida commerciale di Venezia e provincia, 1946–1947"],
+                    "it": ["Guida commerciale di Venezia e provincia, 1946–1947"]
+                }
+            },
+            "iiif_image_service": {
+                "type": "URL",
+                "display_label": {
+                    "en": ["IIIF image service"],
+                    "it": ["Servizio immagini IIIF"]
+                },
+                "value": {
+                    "en": ["https://image-timemachine.epfl.ch/iiif/3/venice/commercial_guides/1947"]
+                }
+            }
+        },
+        "indexed": [
+            "display_name",
+            "Name",
+            "Address",
+            "Location",
+            "occupation",
+            "occupation_category_k10",
+            "Category",
+            "Profession",
+            "Role",
+            "matched_parish",
+            "matched_sestiere",
+            "section"
+        ],
+        "short_display": [
+            "display_occupation",
+            "Address",
+            "Location",
+            "matched_sestiere",
+            "civic_num",
+            "section"
+        ],
+        "hidden": [
+            "source_row_number",
+            "matched_lat",
+            "matched_lon",
+            "all_doors",
+            "source_file"
+        ],
+        "automatic_fields": [
+            "source_row_number",
+            "display_name",
+            "display_occupation",
+            "page_num",
+            "section",
+            "source_file"
+        ],
+        "manual_fields": [],
+        "semi_automatic_fields": [
+            "matched_lat",
+            "matched_lon",
+            "geocoding_tier",
+            "civic_num",
+            "civic_lett",
+            "sestiere_parsed",
+            "parish_parsed",
+            "sestiere_implied",
+            "matched_parish",
+            "matched_sestiere",
+            "matched_lett",
+            "all_doors",
+            "match_confidence",
+            "match_note"
+        ],
+        "ai_fields": [
+            "Name",
+            "Address",
+            "Location",
+            "occupation",
+            "occupation_category_k10",
+            "occupation_category_tokenised_k10",
+            "Category",
+            "Profession",
+            "Role",
+            "Additional Info"
+        ],
+        "main_label": "${display_name}",
+        "sub_label": "${display_occupation}",
+        "tagged_fields": {
+            "display_name": "PEOPLE",
+            "Name": "PEOPLE",
+            "Address": "PLACE",
+            "Location": "PLACE",
+            "sestiere_parsed": "PLACE",
+            "parish_parsed": "PLACE",
+            "matched_parish": "PLACE",
+            "matched_sestiere": "PLACE",
+            "display_occupation": "LAND_USE",
+            "occupation": "LAND_USE",
+            "occupation_category_k10": "LAND_USE",
+            "occupation_category_tokenised_k10": "LAND_USE",
+            "Category": "LAND_USE",
+            "Profession": "LAND_USE",
+            "Role": "LAND_USE"
+        },
+        "labels": {
+            "source_row_number": {"en": ["Source row number"], "it": ["Numero di riga nella fonte"]},
+            "display_name": {"en": ["Entry name"], "it": ["Nome della voce"]},
+            "display_occupation": {"en": ["Activity or profession"], "it": ["Attività o professione"]},
+            "Name": {"en": ["Printed name"], "it": ["Nome stampato"]},
+            "Address": {"en": ["Address"], "it": ["Indirizzo"]},
+            "Location": {"en": ["Location context"], "it": ["Contesto della località"]},
+            "occupation": {"en": ["Merged occupation"], "it": ["Occupazione unificata"]},
+            "occupation_category_k10": {"en": ["Broad occupation category"], "it": ["Categoria professionale generale"]},
+            "occupation_category_tokenised_k10": {"en": ["Normalized occupation category"], "it": ["Categoria professionale normalizzata"]},
+            "Category": {"en": ["Printed business category"], "it": ["Categoria commerciale stampata"]},
+            "Profession": {"en": ["Printed profession"], "it": ["Professione stampata"]},
+            "Role": {"en": ["Printed role"], "it": ["Ruolo stampato"]},
+            "Additional Info": {"en": ["Additional information"], "it": ["Informazioni aggiuntive"]},
+            "matched_lat": {"en": ["Matched latitude"], "it": ["Latitudine geocodificata"]},
+            "matched_lon": {"en": ["Matched longitude"], "it": ["Longitudine geocodificata"]},
+            "geocoding_tier": {"en": ["Geocoding method tier"], "it": ["Livello del metodo di geocodifica"]},
+            "civic_num": {"en": ["Civic number"], "it": ["Numero civico"]},
+            "civic_lett": {"en": ["Civic-number suffix"], "it": ["Lettera del numero civico"]},
+            "sestiere_parsed": {"en": ["Parsed sestiere"], "it": ["Sestiere identificato"]},
+            "parish_parsed": {"en": ["Parsed parish"], "it": ["Parrocchia identificata"]},
+            "sestiere_implied": {"en": ["Sestiere inferred from landmark"], "it": ["Sestiere inferito dal luogo noto"]},
+            "matched_parish": {"en": ["Matched parish"], "it": ["Parrocchia geocodificata"]},
+            "matched_sestiere": {"en": ["Matched sestiere"], "it": ["Sestiere geocodificato"]},
+            "matched_lett": {"en": ["Matched civic suffix"], "it": ["Lettera civica geocodificata"]},
+            "all_doors": {"en": ["Candidate entrances"], "it": ["Ingressi candidati"]},
+            "match_confidence": {"en": ["Geocoding confidence"], "it": ["Confidenza della geocodifica"]},
+            "match_note": {"en": ["Geocoding note"], "it": ["Nota di geocodifica"]},
+            "page_num": {"en": ["Directory page"], "it": ["Pagina della guida"]},
+            "section": {"en": ["Directory section"], "it": ["Sezione della guida"]},
+            "source_file": {"en": ["Pipeline source file"], "it": ["File sorgente della pipeline"]}
+        }
+    }
+}
