@@ -5,7 +5,6 @@ from pathlib import Path
 filenames_to_remove = [
     'observations.json',
     'historical_records.json',
-    'areas.json',
     'datasets.json',
     'layers.json',
     'map.json',
@@ -41,9 +40,3 @@ if __name__ == '__main__':
                 file_to_remove = map_dir / filename
                 if file_to_remove.exists():
                     os.remove(file_to_remove)
-
-    for area_file in rde_path.glob('areas/data/*'):
-        if area_file.is_file() and area_file.suffix in ['.json', '.geojson']:
-            file_to_remove = area_file
-            if file_to_remove.exists():
-                os.remove(file_to_remove)

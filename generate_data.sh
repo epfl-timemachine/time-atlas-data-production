@@ -62,21 +62,13 @@ run_scripts_in_directory() {
     done
 }
 
-# Step 3: Run scripts in rde/areas
-cd rde/areas
-echo "Generating data for areas"
-python3 produce_areas.py
-echo ""
-cd - > /dev/null
-
-
 # Step 2: Run scripts in rde/maps
 run_scripts_in_directory "rde/maps"
 
-# Step 4: Run scripts in rde/datasets
+# Step 3: Run scripts in rde/datasets
 run_scripts_in_directory "rde/datasets" "ludus-data" "switzerland-qbuildings"
 
-# Step 5: Run script in rde/pois
+# Step 4: Run script in rde/pois
 cd rde/pois
 echo "Generating Points of Interests object from the observations"
 python3 merge_obs.py --only-boolean-candidates
@@ -89,7 +81,7 @@ python3 utils/export_dataset_streams.py
 # Inform success
 echo "Data generation completed successfully."
 
-# Step 6: Validate data
+# Step 5: Validate data
 pip install -r validation/requirements.txt
 cd validation
 # Propagate schema-lock and data validation failures to the caller.

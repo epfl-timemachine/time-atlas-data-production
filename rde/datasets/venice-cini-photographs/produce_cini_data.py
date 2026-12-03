@@ -50,7 +50,6 @@ geom_end = datetime_obj_from_int_time(20241231, match_to_end=True)
 gdf_geom = gdf[['geometry', 'EDIFI_ID']].groupby('EDIFI_ID').first().reset_index()
 DATA_FOLDER = ''
 
-venice_area_uuids = [get_single_object_uuid(p) for p in DATA_CONFIG['AREA_LOCS']]
 
 # Generating geometries
 gdf_edifici['start_time'] = geom_begin
@@ -219,7 +218,6 @@ ds = produce_dataset_obj(
     0,
     ds_conf,
     md,
-    venice_area_uuids
 )
 
 save_data_file_if_different(DATA_FOLDER,'datasets', [ds], 'cini_dataset', RDEType.DATASET.value, is_dataset_obj=True)

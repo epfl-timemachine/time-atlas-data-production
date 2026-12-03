@@ -80,7 +80,6 @@ files = [
 ]
 methods = [
     "aggregate_observations_into_points_of_interest",
-    "produce_area_from_current_extent",
     "save_rde_to_files",
     "validate_data",
 ]

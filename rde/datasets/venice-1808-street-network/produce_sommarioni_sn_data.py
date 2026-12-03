@@ -16,7 +16,6 @@ from utils.data_modeling import *
 from timeatlas.RDEModel import RDEType
 from pathlib import Path
 from timeatlas.RDEModel import UUIDManager
-from timeatlas.production import get_area_uuids
 from src.board_annotations import MANIFEST_ID, write_annotations
 
 gpd.options.io_engine = "pyogrio"
@@ -34,7 +33,6 @@ DS_OBJ = (DS_UUID, DS_SLUG)
 DATA_FOLDER = ''
 TR_OBJ = (datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MINIMUM']), datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MAXIMUM'], match_to_end=True))
 
-venice_area_uuids = get_area_uuids(DATA_CONFIG['AREA_LOCS'])
 MAP_FOLDER = '../../maps/venice-1808-sommarioni/'
 sn_layer_uuid = get_layer_uuid(get_filepath_like(MAP_FOLDER+'layers', 'json'), 'street')
 
@@ -114,7 +112,6 @@ ds = produce_dataset_obj(
     0,
     ds_conf,
     md,
-    venice_area_uuids
 )
 save_data_file_if_different(DATA_FOLDER, 'datasets', [ds], f'1808_street_network_dataset', RDEType.DATASET.value, is_dataset_obj=True)
 write_annotations(Path.cwd(), UUIDManager(DATA_CONFIG['UUID_NAMESPACE']), (

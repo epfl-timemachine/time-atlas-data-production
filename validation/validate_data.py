@@ -162,7 +162,7 @@ def check_uuid_uniqueness(raise_error=False):
 
 def main(argv=None):
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('-d', '--dataset', default=None, help='Dataset to validate (does not support maps and areas)')
+    parser.add_argument('-d', '--dataset', default=None, help='Dataset to validate (excludes maps and shared PoIs)')
     parser.add_argument('--only_iiif', default=False, action=BooleanOptionalAction, help='Only validate IIIF files')
     parser.add_argument('--error_interrupt', default=False, action=BooleanOptionalAction, help='Interrupt if any validation fails')
     parser.add_argument('--m', default=False, action=BooleanOptionalAction, help='Only validate maps')
@@ -218,9 +218,6 @@ def main(argv=None):
                     validate_rde(path)
 
         if not args.m and not args.dataset:
-            area_root = REPOSITORY_ROOT / 'rde' / 'areas' / 'data'
-            for path in area_root.rglob('*.json'):
-                validate_rde(path)
             poi_root = REPOSITORY_ROOT / 'rde' / 'pois'
             for path in poi_root.rglob('*.json'):
                 validate_rde(path)

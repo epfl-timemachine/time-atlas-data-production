@@ -177,10 +177,6 @@ def verify_served_resources(
     if not contains_reference(point_data.get("observations"), sample_observation.id):
         raise AssertionError("PoI read-back lost its Observation reference")
 
-    area_ids = [ref_id(reference) for reference in dataset.has_areas or []]
-    if not area_ids or not all(client.area_exists_online(area_id) for area_id in area_ids):
-        raise AssertionError("One or more Dataset Area references do not resolve")
-
     served_manifest = authenticated_global_get(client, f"iiif/3/manifest/{manifest_id}")
     served_collection = authenticated_global_get(client, f"iiif/3/collection/{collection_id}")
     if served_manifest.get("type") != "Manifest":
@@ -193,7 +189,6 @@ def verify_served_resources(
         "historical_record": sample_record.id,
         "observation": sample_observation.id,
         "point_of_interest": sample_point.id,
-        "areas": area_ids,
         "iiif_manifest": manifest_id,
         "iiif_collection": collection_id,
         "dataset_listing": True,

@@ -1,7 +1,7 @@
 # TimeAtlas data production
 
 ## Data Model & Data Production
-The data model is quite simple and generic, having only 8 data classes, most of which share a similar set of core attributes. The principle of this modeling is to highlight the most common characteristics of any set of data that could be visualized in the Time Atlas interface and generalize them into simple entities class, hereby called "Research Data Entities". At the same time, this model expects each of those entities to record as much heterogeneous and specific metadata as posisble from the original historical source in a way that both the backend and the frontend are aware of dataset-level idiosyncracies. Correctly displaying, indexing and manipulating specific metadata are documented in "configuration" objects describing technical information for both a backend and frontend system on how to parse, disperse and process those informations. Only layers and dataset are concerned by those so-called "configuration" objects.
+The data model has seven primary entity classes and a configuration type for layers. The principle of this modeling is to highlight the most common characteristics of any set of data that could be visualized in the Time Atlas interface and generalize them into simple entities class, hereby called "Research Data Entities". At the same time, this model expects each of those entities to record as much heterogeneous and specific metadata as posisble from the original historical source in a way that both the backend and the frontend are aware of dataset-level idiosyncracies. Correctly displaying, indexing and manipulating specific metadata are documented in "configuration" objects describing technical information for both a backend and frontend system on how to parse, disperse and process those informations. Only layers and dataset are concerned by those so-called "configuration" objects.
 
 ![alt text](schemas/TimeMachineDataModel261130.png "Schema of the data model")
 
@@ -21,7 +21,7 @@ At first glance, the name of the fields holding the relationship between the ent
 
 ### Research Data Entities (RDE)
 
-There are eight classes of RDE to be manipulated through both the frontend and the backend of the time machine information system:
+The frontend and backend use seven primary Research Data Entities.
 * Historical Record (HR)
 * Point of Interest (PoI)
 * Observation (Obs)
@@ -557,7 +557,7 @@ Then
 
 ### Unified dataset streams
 
-The host pipeline writes one `rde/streams/<dataset-slug>.jsonl` package per dataset after PoI aggregation. Each line is a complete TimeAtlas RDE envelope. Numbered record and observation shards retain their order. Packages include the dataset's local entities, complete referenced geometry files, and available shared layers, maps, areas and PoIs. The exporter reports missing shared entities and UUIDs used by multiple RDE types. IIIF manifests and annotations retain their own publication formats.
+The host pipeline writes one `rde/streams/<dataset-slug>.jsonl` package per dataset after PoI aggregation. Each line is a complete TimeAtlas RDE envelope. Numbered record and observation shards retain their order. Packages include the dataset's local entities, complete referenced geometry files, and available shared layers, maps and PoIs. When packaging older files, the exporter and upload-preparation script retain the fields declared by the current Dataset and Map schemas. The exporter reports missing shared entities and UUIDs used by multiple RDE types. IIIF manifests and annotations retain their own publication formats.
 
 To package finalized outputs without rerunning the producers, run the following from the repository root. Omit the dataset directory to include every generated production and demo dataset.
 
@@ -568,4 +568,4 @@ python utils/export_dataset_streams.py rde/datasets/venice-1808-sommarioni
 
 The batch runner prefers a single `produce_*_v2.py` and otherwise uses the folder's single `produce_*.py`. Lausanne's 1888 cadastre uses its legacy producer to preserve published identities. The 2026 Venice 1740 Catastici release has a separate producer with a required output directory.
 
-The [producer audit](reports/dataset-producer-audit.csv) lists the decision and packaged entity counts for each dataset. Counts are per package, so a shared area, map or geometry can appear in several rows. Venice 1711 produces IIIF only.
+The [producer audit](reports/dataset-producer-audit.csv) lists the decision and packaged entity counts for each dataset. Counts are per package, so a shared map or geometry can appear in several rows. Venice 1711 produces IIIF only.

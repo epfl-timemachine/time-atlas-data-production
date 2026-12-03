@@ -14,7 +14,6 @@
 * in the dataset configuration file, the "verbs" field no longer exists, instead boolean parameters "short_display" and "hidden" are specified for each field, like with "indexable".
 
 #### Cleanup:
-* Areas are now in their own folder “areas”
 * All datasets are now in their own `datasets` folder
 * map and layers are now split into their own separate file. 
 
@@ -41,4 +40,3 @@
 * With that much changes, some uuid have change, mainly the uuids of all layers, and all data generated in Garzoni and the UUID of the PoI and Obs of Catastici. Otherwise all other UUID should have stayed the same. 
 
 #### Misc:
-* "falls_within" for datasets and maps now link to their area using the UUID of the area rather than the slug/name.§

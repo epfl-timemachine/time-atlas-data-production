@@ -23,7 +23,7 @@ Do not begin an import before the pre-production and post-production phases have
 ├── CHANGELOG.md                       # Version history and changes
 ├── generate_data.sh                   # Main execution script for data production pipeline
 ├── requirements.txt                   # Python dependencies
-├── TimeAtlasDataModelV2.png          # Data model diagram
+├── schemas/                          # Data model diagrams
 ├── python_wrapper_demo.ipynb         # Demo notebook for Python library usage
 │
 ├── data-lausanne/                    # Lausanne-specific datasets and processing
@@ -57,7 +57,6 @@ Do not begin an import before the pre-production and post-production phases have
 │   └── deprecated/                   # Legacy data and code (reference only)
 │
 ├── rde/                              # Output: Generated Research Data Entities
-│   ├── areas/                        # Area entity JSON files
 │   ├── datasets/                     # Dataset entity JSON files
 │   ├── maps/                         # Map entity JSON files
 │   └── pois/                         # Point of Interest entity JSON files

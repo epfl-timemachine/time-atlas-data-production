@@ -30,7 +30,6 @@ DS_UUID = str(uuid.uuid5(LTM_UUID5_NS, DS_SLUG))
 
 MAP_FOLDER = '../../maps/lausanne-1888-cadastre-renove/'
 cadaster_layer_uuid = get_layer_uuid(get_filepath_like(MAP_FOLDER+'layers', 'json'), 'vector')
-lausanne_area_uuids = [get_single_object_uuid(path) for path in DATA_CONFIG['AREA_LOCS']]
 
 DS_OBJ = (DS_UUID, DS_SLUG)
 TR_OBJ = (datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MINIMUM']), datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MAXIMUM'], match_to_end=True))
@@ -186,7 +185,6 @@ ds = produce_dataset_obj(
     0,
     ds_conf,
     md,
-    lausanne_area_uuids
 )
 
 save_data_file_if_different(DATA_FOLDER,'datasets', [ds], 'lausanne_1888_cadastre_renove_dataset', RDEType.DATASET.value, is_dataset_obj=True)

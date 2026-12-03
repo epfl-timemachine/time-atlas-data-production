@@ -10,29 +10,27 @@ from itertools import combinations
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+if __package__:
+    from .rde_envelopes import read_envelope
+else:
+    from rde_envelopes import read_envelope
 
 RDE_ROOT = Path(__file__).resolve().parents[1] / "rde"
 TYPES = {
     "historical_records": "historical_record", "observations": "observation",
     "points_of_interest": "point_of_interest", "geometries": "geometry",
-    "areas": "area", "maps": "map", "layers": "layer",
+    "maps": "map", "layers": "layer",
 }
 # Legacy writers used both historical_records_1 and historical_records_[1].
 BATCH = re.compile(r"(.+?)_(?:([0-9]+)|\[([0-9]+)\])$")
 REFERENCES = {
-    "dataset": {"has_areas": "area"},
     "historical_record": {"has_observations": "observation"},
     "observation": {"historical_record": "historical_record", "has_geometries": "geometry",
                     "part_of_point_of_interest": "point_of_interest"},
     "geometry": {"part_of_layer": "layer"},
     "layer": {"map": "map"},
-    "map": {"areas": "area", "layers": "layer"},
+    "map": {"layers": "layer"},
 }
-
-
-def read_envelope(path):
-    with path.open(encoding="utf-8") as stream:
-        return json.load(stream)
 
 
 def batches(folder, stem):
@@ -80,7 +78,7 @@ def entity_id(obj):
 def shared_index(root):
     """Index IDs to envelope paths. A vector layer can contain unobserved features."""
     index = defaultdict(dict)
-    paths = [*(root / "areas/data").glob("*.json"), *(root / "pois").glob("points_of_interest*.json")]
+    paths = list((root / "pois").glob("points_of_interest*.json"))
     overlapping_shards = []
     for folder in sorted((root / "maps").glob("*/")):
         for path in sorted(folder.glob("*.json")):
@@ -161,16 +159,14 @@ def write_package(folder, output, index, dataset):
                 # This demo keeps the record shards from the same release in Archive.
                 if not paths and slug == "switzerland-qbuildings" and stem == "historical_records":
                     paths = batches(folder / "Archive", stem)
-                if not paths and stem == "areas":
-                    paths = batches(folder / "data/area", stem)
                 for path in paths:
                     emit(stream, read_envelope(path), kind)
             for kind in ("historical_record", "observation"):
                 if missing := wanted[kind] - present[kind]:
                     raise ValueError(f"{slug} is missing {len(missing)} referenced {kind} objects")
             # Geometry files describe complete layers. Preserve their unobserved
-            # polygons too. Area and PoI files may be shared by unrelated datasets.
-            for kind in ("geometry", "layer", "map", "layer", "area", "point_of_interest"):
+            # polygons too. PoI files may be shared by unrelated datasets.
+            for kind in ("geometry", "layer", "map", "layer", "point_of_interest"):
                 by_path = defaultdict(set)
                 for uid in wanted[kind] - present[kind]:
                     if path := index[kind].get(uid):

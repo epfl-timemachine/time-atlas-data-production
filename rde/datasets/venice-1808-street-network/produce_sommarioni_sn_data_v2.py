@@ -62,7 +62,7 @@ TR = RDETimeRange(
     end_time=datetime_from_int(DATA_CONFIG['TIMERANGE_MAXIMUM'], match_to_end=True),
 )
 
-# ── Area and layer references ──────────────────────────────────────────────────
+# ── Layer references ──────────────────────────────────────────────────
 sn_layer_uuid = find_layer_uuid(
     find_latest_file(MAP_FOLDER + 'layers', 'json'),
     'street',

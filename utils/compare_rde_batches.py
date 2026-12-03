@@ -16,7 +16,6 @@ RDE_TYPE_ORDER = [
     "dataset",
     "map",
     "layer",
-    "area",
     "geometry",
     "historical_record",
     "observation",

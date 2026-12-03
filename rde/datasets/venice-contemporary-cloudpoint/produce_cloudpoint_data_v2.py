@@ -35,7 +35,6 @@ if timeatlas_dir not in sys.path:
 
 from timeatlas.DocumentModel import Annotation, Collection, Document, Model, Page
 from timeatlas.RDEModel import (
-    Area,
     Dataset,
     Geometry,
     HistoricalRecord,
@@ -336,10 +335,9 @@ referenced_geometries = [
 ]
 
 full_collection = RDECollection(historical_records + observations + [dataset] + referenced_geometries)
-full_collection.produce_area_from_current_extent()
 full_collection.validate_data()
 print("Validation passed.")
 
-full_collection.save_rde_to_files(".", overwrite=True, rde_types=[HistoricalRecord, Observation, Dataset, Area])
+full_collection.save_rde_to_files(".", overwrite=True, rde_types=[HistoricalRecord, Observation, Dataset])
 os.replace("dataset.json", "datasets.json")
 print(f"Saved {len(historical_records)} HRs, {len(observations)} observations, and 1 dataset.")

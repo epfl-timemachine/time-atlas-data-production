@@ -18,14 +18,11 @@ import typing
 from collections import Counter
 from datetime import datetime as dt
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'time-atlas-python')))
-from timeatlas.RDEModel import MetadataFieldConfig, RDEType, HistoricalRecord, Observation, PointOfInterest, Dataset, Map, LayerConfiguration, LayerConfigurationService, GeographicalExtent, Layer, FreeFormMetadata, DatasetConfiguration, Geometry, HeightInfo, MultiLingualValue, RDETimeRange, Area
+from timeatlas.RDEModel import MetadataFieldConfig, RDEType, HistoricalRecord, Observation, PointOfInterest, Dataset, Map, LayerConfiguration, LayerConfigurationService, GeographicalExtent, Layer, FreeFormMetadata, DatasetConfiguration, Geometry, HeightInfo, MultiLingualValue, RDETimeRange
 from timeatlas.TAEnums import LayerType, LAYER_TYPE_TO_ENUM, MetadataType, METADATA_TYPE_TO_ENUM, ParadataValues, PARADATA_VALUE_TO_ENUM
 from .get_terrain_and_building_heights import processing_points
 
 UNIVERSAL_CRS = "EPSG:4326"
-
-# so all areas have the same namespace to generate UUIDs
-AREA_UUID5_NS = uuid.uuid5(uuid.NAMESPACE_URL, 'https://timemachine.epfl.ch/areas')
 
 # so all maps have the same namespace to generate UUIDs
 VMAP_UUID5_NS = uuid.uuid5(uuid.NAMESPACE_URL, 'https://timemachine.epfl.ch/venice/maps')
@@ -51,18 +48,6 @@ def find_closest_polygon(point: Point, polygon: MultiPolygon) -> Polygon:
             min_distance = d
             closest_polygon = p
     return closest_polygon
-
-def get_area_uuids_from_slugs(area_loc:str, area_slugs: list[str]) -> list[str]:
-    '''
-    Given a list of area slugs, returns the corresponding area uuids from the area file located at area_loc.
-    '''
-    area_loc = [os.path.join(area_loc, f)+'.json' for f in area_slugs]
-    area_uuids = []
-    for fp in area_loc:
-        if not os.path.exists(fp):
-            raise Exception(f'Area file located at {area_loc} does not exist.')
-        area_uuids.append(get_single_object_uuid(fp))
-    return area_uuids
 
 def constraint_point_to_center_of_one_polygon(point: Point, polygon: Union[Polygon, MultiPolygon]) -> Point:
     # if the point is not within the polygon, we move it to the center of the polygon.
@@ -101,7 +86,7 @@ def get_filepath_like(file_prefix:str, extension:str) -> str:
 
 def get_single_object_uuid(obj_fp:str) -> str:
     '''
-    Useful to fetch uuid for object like area, dataset or dictionary.
+    Useful to fetch uuid for an object such as a dataset.
     '''
     with open(obj_fp) as f:
         return json.load(f)['rde_objects'][0]['id']
@@ -247,7 +232,6 @@ def produce_map_obj(
     version: str,
     time_range: tuple[str, str],
     layer_list: list[dict],
-    areas_id: list[str],
     ) -> dict:  
     extent_list = [layer['is_operationally_described_by'][0]['extent'] for layer in layer_list if 'is_operationally_described_by' in layer and 'extent' in layer['is_operationally_described_by'][0]]
     metadata = [FreeFormMetadata(
@@ -291,7 +275,6 @@ def produce_map_obj(
         layers=layer_list,
         metadata=metadata,
         version=version,
-        areas=areas_id
     ).to_dict()
 
 from shapely.wkt import loads as wkt_loads
@@ -344,21 +327,6 @@ def produce_layer_obj(
         type=LAYER_TYPE_TO_ENUM.get("VECTOR" if is_vector else "RASTER", LayerType.RASTER),
         time_range=RDETimeRange(start_time=time_range[0], end_time=time_range[1]),
         layer_configurations=layer_configs
-    ).to_dict()
-
-# deprecated, left for old version of the scripts to be working
-def produce_area_obj(uuid: str,
-    name: MultiLingualValue,
-    geometry: dict,
-    slug: str,
-    version: str) -> dict:
-    if isinstance(name, dict):
-        name = MultiLingualValue(values=name)
-    return Area(
-        id=uuid,
-        name=name,
-        geometry=geometry,
-        slug=slug
     ).to_dict()
 
 def make_uuid_from_row_selection(uuid_ns: uuid.UUID, pandas_row:pd.Series, col_sel:list[str], ad_hoc_seed: str = '') -> str: 
@@ -685,7 +653,6 @@ def produce_dataset_obj(
     transribed_pages_amount: int,
     configuration: DatasetConfiguration,
     metadata: list[FreeFormMetadata],
-    areas_ids: list[str],
     ) -> dict:
     return Dataset(
         id=uuid,
@@ -697,7 +664,6 @@ def produce_dataset_obj(
         sources=sources,
         time_range=RDETimeRange(start_time=time_range[0], end_time=time_range[1]),
         configuration=configuration,
-        has_areas=areas_ids,
     ).to_dict()
 
 # deprecated, left for old version of the scripts to be working

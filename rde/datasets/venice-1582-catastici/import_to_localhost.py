@@ -16,28 +16,18 @@ TIMEATLAS_DIR = REPO_ROOT / "time-atlas-python"
 if str(TIMEATLAS_DIR) not in sys.path:
     sys.path.insert(0, str(TIMEATLAS_DIR))
 
-from timeatlas.RDEModel import Area  # noqa: E402
 from timeatlas.TimeAtlas import RDECollection  # noqa: E402
 from timeatlas.importing import TimeAtlasImportClient  # noqa: E402
 
 
 API_URL = "http://localhost:8000/v1"
 MAP_DIR = REPO_ROOT / "rde" / "maps" / "venice-1740-parish"
-AREA_FILES = (
-    REPO_ROOT / "rde" / "areas" / "data" / "city-venice-area.json",
-    REPO_ROOT / "rde" / "areas" / "data" / "country-italy-area.json",
-)
-
-
-def read_area(path: Path) -> Area:
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    return Area.constructor_from_json_obj(payload["rde_objects"][0])
 
 
 def load_collection() -> RDECollection:
     dataset_rdes = RDECollection.read_rde_from_files(str(DATASET_DIR)).rdes
     map_rdes = RDECollection.read_rde_from_files(str(MAP_DIR)).rdes
-    collection = RDECollection(dataset_rdes + map_rdes + [read_area(p) for p in AREA_FILES])
+    collection = RDECollection(dataset_rdes + map_rdes)
     collection.validate_data()
     return collection
 
@@ -144,7 +134,6 @@ def main() -> None:
         args.output_dir,
         upload_folder=dataset_folder,
         upload_folders={
-            "areas": "areas",
             "maps": "maps/venice-1740-parish",
             "layers": "maps/venice-1740-parish",
             "geometries": "maps/venice-1740-parish",

@@ -27,6 +27,8 @@ class SyncSchemasTests(unittest.TestCase):
         self.lock_path = self.root / "rde-schemas.lock.json"
         self.archive_path = self.root / "schemas.tar.gz"
         self.release = sync_schemas.load_manifest(VALIDATION_DIRECTORY / "rde-schemas.lock.json")
+        # The synthetic archive already contains the production schemas.
+        self.release.pop("profile")
         self.internal = {key: value for key, value in self.release.items() if key != "archive"}
         self.schemas = {
             name: (VALIDATION_DIRECTORY / "schemas" / Path(name).name).read_bytes()
@@ -177,6 +179,31 @@ class SyncSchemasTests(unittest.TestCase):
             self.run_cli()
         download.assert_called_once_with(self.manifest["archive"]["url"], timeout=30)
         sync_schemas.check_destination(self.manifest, self.destination)
+
+    def test_production_profile_rebuilds_only_the_locked_schema_set(self):
+        profile = {**copy.deepcopy(self.release), "profile": "production-v1"}
+        obsolete = "rde/obsolete.schema.json"
+        obsolete_id = sync_schemas.BASE_URI + "obsolete.schema.json"
+        self.schemas[obsolete] = json.dumps({
+            "$id": obsolete_id, "$schema": sync_schemas.DIALECT,
+        }).encode()
+        self.internal["files"][obsolete] = {"id": obsolete_id}
+        for name in ("rde/dataset.schema.json", "rde/map.schema.json"):
+            schema = json.loads(self.schemas[name])
+            schema["properties"]["obsolete_link"] = {"type": "string"}
+            schema["required"].append("obsolete_link")
+            self.schemas[name] = json.dumps(schema).encode()
+        schema = json.loads(self.schemas["rde/file.schema.json"])
+        schema["properties"]["type_in_file"]["items"]["enum"].append("obsolete")
+        schema["properties"]["rde_objects"]["items"]["anyOf"].append({"$ref": obsolete_id})
+        self.schemas["rde/file.schema.json"] = json.dumps(schema).encode()
+        for name, content in self.schemas.items():
+            self.internal["files"][name]["sha256"] = hashlib.sha256(content).hexdigest()
+        self.write_archive()
+        profile["archive"] = self.manifest["archive"]
+        self.lock_path.write_text(json.dumps(profile))
+        self.sync()
+        sync_schemas.check_destination(profile, self.destination)
 
 
 if __name__ == "__main__":

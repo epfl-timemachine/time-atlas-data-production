@@ -226,7 +226,6 @@ DS_UUID = str(uuid.uuid5(TM_UUID5_NS, DS_SLUG))
 DS_OBJ = (DS_SLUG, DS_UUID)
 TR_OBJ = (datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MINIMUM']), datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MAXIMUM'], match_to_end=True))
 
-europeana_area_uuids = get_area_uuids_from_slugs('../../areas/data', DATA_CONFIG['AREA_SLUGS'])
 
 #all the date are in the format of "1910s" so decades.
 def format_single_date_elem(date_elem):
@@ -461,7 +460,6 @@ ds = produce_dataset_obj(
     0,
     ds_conf,
     md,
-    europeana_area_uuids,
 )
 
 save_data_file_if_different(DATA_FOLDER,'datasets',[ds], f'europeana_postcards_dataset', RDEType.DATASET.value, is_dataset_obj=True)

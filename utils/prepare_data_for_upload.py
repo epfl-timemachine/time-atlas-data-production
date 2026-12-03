@@ -8,17 +8,22 @@ should_include_file().
 """
 
 import argparse
+import json
 import os
 import sys
 import shutil
 from pathlib import Path
 from datetime import datetime
 
+if __package__:
+    from .rde_envelopes import current_envelope
+else:
+    from rde_envelopes import current_envelope
+
 
 FILENAMES_TO_KEEP = [
     'observations.json',
     'historical_records.json',
-    'areas.json',
     'datasets.json',
     'layers.json',
     'map.json',
@@ -110,20 +115,8 @@ def should_include_file(file_path, rde_path):
         
         # Any other location in datasets (deeper nesting) should be excluded
         return False
-    
-    # Check if file is in areas folder
-    if len(parts) >= 2 and parts[0] == 'areas':
-        # Include files directly in rde/areas/<area>/ that match FILENAMES_TO_KEEP
-        if len(parts) == 3:
-            return filename in FILENAMES_TO_KEEP
-        # Include files from rde/areas/<area>/data/
-        if len(parts) >= 4 and parts[2] == 'data':
-            return True
-        # Any other location in areas should be excluded
-        return False
-    
-    # All other JSON files are included (maps, pois, etc.)
-    return True
+
+    return parts[0] in {"maps", "pois"}
 
 
 def find_json_files(rde_path):
@@ -174,6 +167,13 @@ def copy_file(file_path, output_folder, rde_path):
         dest_path.parent.mkdir(parents=True, exist_ok=True)
         
         # Copy the file
+        stem = file_path.stem.split("_", 1)[0]
+        if stem in {"dataset", "datasets", "map", "maps"} and "iiif" not in relative_path.parts:
+            original = json.loads(file_path.read_bytes())
+            envelope = current_envelope(original)
+            if original != envelope:
+                dest_path.write_text(json.dumps(envelope, ensure_ascii=False), encoding="utf-8")
+                return True
         shutil.copy2(file_path, dest_path)
         return True
     except Exception as e:
@@ -213,7 +213,6 @@ def main(argv=None):
     print(f"  - Excluding files under 'src' folders")
     print(f"  - Including files from rde/datasets and rde/demo-datasets matching FILENAMES_TO_KEEP")
     print(f"  - Including all files from rde/datasets/<dataset>/iiif/")
-    print(f"  - Including files from rde/areas/<area>/data/")
     json_files = find_json_files(rde_path)
     print(f"✓ Found {len(json_files)} JSON files to copy")
     

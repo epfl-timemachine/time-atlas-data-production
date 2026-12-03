@@ -32,7 +32,7 @@ class ValidateDataTests(unittest.TestCase):
         self.validation = self.root / "validation"
         self.schema_directory = self.validation / "schemas"
         self.schema_directory.mkdir(parents=True)
-        self.schema_types = ("historical_record", "observation", "dataset", "area")
+        self.schema_types = ("historical_record", "observation", "dataset", "map")
         for name in self.schema_types:
             self.write_schema(name, {
                 "$schema": sync_schemas.DIALECT,
@@ -240,12 +240,12 @@ class ValidateDataTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertEqual(output.getvalue().count("Error in "), 2)
 
-    def test_interrupt_applies_to_maps_areas_and_pois(self):
+    def test_interrupt_applies_to_maps_and_pois(self):
         self.write_lock()
-        for directory in ("datasets", "maps", "areas/data", "pois"):
+        for directory in ("datasets", "maps", "pois"):
             (self.root / "rde" / directory).mkdir(parents=True)
         del self.content["name"]
-        for location in ("maps/example/map.json", "areas/data/area.json", "pois/poi.json"):
+        for location in ("maps/example/map.json", "pois/poi.json"):
             with self.subTest(location=location):
                 target = self.root / "rde" / location
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -276,7 +276,7 @@ class ReleasedBundleTests(unittest.TestCase):
                 "creation_time": "2026-10-06", "version": "1.0.0",
                 "name": {"en": ["Test dataset"]},
                 "start_time": "1808", "end_time": "1808",
-                "sources": [], "has_areas": [],
+                "sources": [],
                 "metadata": [{"label": {"en": ["Source"]}, "value": {"en": ["Test"]}}],
                 "configuration": {
                     "main_label": "name", "sub_label": "", "display_thumbnail": False,

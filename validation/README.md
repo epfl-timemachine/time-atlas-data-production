@@ -11,56 +11,26 @@ python -m pip install -r validation/requirements.txt
 
 The shared source is
 [time-atlas-json-schema](https://github.com/epfl-timemachine/time-atlas-json-schema).
-Applications use a complete, pinned local schema bundle. Validation never fetches
-schemas from the network.
+This repository derives its production schemas from the official
+[`v1.0.0` release](https://github.com/epfl-timemachine/time-atlas-json-schema/releases/tag/v1.0.0).
+The `production-v1` profile in `sync_schemas.py` selects the supported entity
+schemas, Dataset and Map fields, and envelope types. The lock records the
+upstream source commit and archive checksum alongside the hashes of the
+resulting production schemas. Validation checks the installed files offline.
 
-This repository is pinned to the official
-[`v1.0.0` release](https://github.com/epfl-timemachine/time-atlas-json-schema/releases/tag/v1.0.0),
-adopted on 2026-10-06. `validation/rde-schemas.lock.json` records its source commit,
-immutable archive URL, archive checksum and per-schema hashes. The validator
-requires and checks this pin automatically before using `validation/schemas`.
-Missing locks, missing schemas and local modifications stop validation.
-
-`sync_schemas.py` is the unchanged
-[upstream v1.0.0 sync helper](https://github.com/epfl-timemachine/time-atlas-json-schema/blob/v1.0.0/scripts/sync_schemas.py).
-
-To reinstall `v1.0.0`, download its manifest and archive into a temporary
-directory, then verify and install them:
+To reproduce the committed bundle from the release archive, run:
 
 ```sh
-(
-set -e
-schema_download_dir="$(mktemp -d)"
-trap 'rm -rf "$schema_download_dir"' EXIT
-schema_release_url="https://github.com/epfl-timemachine/time-atlas-json-schema/releases/download/v1.0.0"
-
-curl --fail --location \
-  "$schema_release_url/time-atlas-rde-schemas-1.0.0.manifest.json" \
-  --output "$schema_download_dir/rde-schemas.lock.json"
-curl --fail --location \
-  "$schema_release_url/time-atlas-rde-schemas-1.0.0.tar.gz" \
-  --output "$schema_download_dir/schemas.tar.gz"
-
 python validation/sync_schemas.py \
-  --manifest "$schema_download_dir/rde-schemas.lock.json" \
-  --archive "$schema_download_dir/schemas.tar.gz" \
+  --manifest validation/rde-schemas.lock.json \
   --destination validation/schemas
-cp "$schema_download_dir/rde-schemas.lock.json" validation/rde-schemas.lock.json
-)
 ```
 
-The subshell stops on any failure and cleans up its temporary downloads. Review
-the release version, source commit and archive hash, and commit
-`validation/rde-schemas.lock.json` with the updated schemas. The sync tool verifies the archive checksum, internal
-manifest, exact file set, schema IDs and individual hashes before writing. It
-removes obsolete `.schema.json` files; do not edit the generated schema copies.
-The `curl` download path also works with macOS Python installations whose default
-certificate store is not configured; TLS verification remains enabled.
-
-For later updates, choose an explicit release version and repeat the process in
-a pull request. Do not fetch `latest` during normal validation or application
-builds. The sync helper can also download the archive itself when called without
-`--archive`.
+Pass `--archive /path/to/time-atlas-rde-schemas-1.0.0.tar.gz` to use a local
+copy. The sync tool verifies the release checksum, internal manifest and schema
+hashes before applying the profile. It verifies the derived hashes before
+replacing any installed schemas. A plain upstream manifest installs the full
+release and can be used to evaluate a candidate in a separate directory.
 
 The validator checks the lock automatically before loading the default schemas.
 To check integrity without validating a dataset:

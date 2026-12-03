@@ -58,9 +58,8 @@ for import_path in (REPO_ROOT, TIMEATLAS_DIR):
 
 from europeana_uuid_generator import generate_hr_uuid
 from timeatlas.DocumentModel import Annotation, Document, Page
-from timeatlas.production import ProductionContext, get_area_uuids
+from timeatlas.production import ProductionContext
 from timeatlas.RDEModel import (
-    Area,
     Dataset,
     DatasetConfiguration,
     FreeFormMetadata,
@@ -1322,27 +1321,6 @@ def _field_paradata(field_id: str, configuration: Mapping[str, Any]) -> Paradata
     return None
 
 
-def _area_locations(config: Mapping[str, Any]) -> list[Path]:
-    result: list[Path] = []
-    for raw_location in config.get("AREA_LOCS", []):
-        location = Path(raw_location)
-        candidates = (
-            [location]
-            if location.is_absolute()
-            else [
-                BASE_DIR / location,
-                REPO_ROOT / "rde" / "areas" / "data" / location,
-            ]
-        )
-        resolved = next((candidate for candidate in candidates if candidate.exists()), None)
-        if resolved is None:
-            raise FileNotFoundError(
-                f"Cannot resolve area location {raw_location!r}; tried {candidates}"
-            )
-        result.append(resolved)
-    return result
-
-
 def build_dataset(
     context: ProductionContext,
     collection_uuid: str,
@@ -1400,7 +1378,6 @@ def build_dataset(
         creation_time=creation_time,
         version=str(config["VERSION"]),
         sources=[collection_uuid],
-        has_areas=get_area_uuids(_area_locations(config)),
         configuration=DatasetConfiguration(
             metadata_field_config=metadata_field_config,
             main_label=dataset_config["main_label"],
@@ -1695,17 +1672,6 @@ def validate_generated_rdes() -> None:
             f"{missing}"
         )
     collection = RDECollection.read_rde_from_files(str(BASE_DIR))
-    with CONFIG_PATH.open(encoding="utf-8") as config_file:
-        config = json.load(config_file)
-    for area_path in _area_locations(config):
-        with area_path.open(encoding="utf-8") as area_file:
-            envelope = json.load(area_file)
-        collection.add(
-            [
-                Area.constructor_from_json_obj(area)
-                for area in envelope.get("rde_objects", [])
-            ]
-        )
     counts = Counter(type(rde).__name__ for rde in collection.rdes)
     collection.validate_data()
     print(f"Strict TimeAtlas RDE validation passed: {dict(counts)}")

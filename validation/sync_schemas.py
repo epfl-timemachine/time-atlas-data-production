@@ -50,6 +50,8 @@ def validate_manifest(manifest):
         "source_commit", "source_dirty", "schema_dialect", "schema_base_uri",
         "files", "archive",
     }
+    if isinstance(manifest, dict) and manifest.get("profile") == "production-v1":
+        fields.add("profile")
     if not isinstance(manifest, dict) or set(manifest) != fields:
         raise ValueError("Manifest must contain exactly the manifest v1 fields")
     if type(manifest["manifest_version"]) is not int or manifest["manifest_version"] != 1:
@@ -109,6 +111,36 @@ def _verify_schema(data, entry, name):
         raise ValueError(f"Schema dialect mismatch: {name}")
 
 
+def production_schema(name, content, files):
+    """Select the production model from the pinned upstream schema bundle."""
+    common = {"id", "rde_type", "slug", "name", "start_time", "end_time", "metadata", "version"}
+    if name == "rde/dataset.schema.json":
+        fields = common | {"creation_time", "sources", "configuration"}
+    elif name == "rde/map.schema.json":
+        fields = common | {"thumbnail", "layers", "extent"}
+    elif name == "rde/file.schema.json":
+        schema = _json(content)
+        properties = schema["properties"]
+        alternatives = properties["rde_objects"]["items"]["anyOf"]
+        schema_ids = {entry["id"] for entry in files.values()}
+        alternatives[:] = [item for item in alternatives if item["$ref"] in schema_ids]
+        types = properties["type_in_file"]["items"]["enum"]
+        types[:] = [kind for kind in types if f"rde/{kind}.schema.json" in files
+                    or kind in {"hr", "obs", "poi", "geom", "dictionary"}]
+        return json.dumps(schema, indent=2).encode()
+    else:
+        return content
+    schema = _json(content)
+    schema["properties"] = {k: v for k, v in schema["properties"].items() if k in fields}
+    schema["required"] = [field for field in schema["required"] if field in fields]
+    if name == "rde/map.schema.json":
+        schema["properties"]["extent"] = {
+            "type": ["array", "null"], "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
+        }
+        schema["additionalProperties"] = False
+    return json.dumps(schema, indent=2).encode()
+
+
 def read_archive(manifest, archive_path=None):
     """Verify the archive in memory, returning only validated schema bytes."""
     if archive_path is None:
@@ -119,27 +151,41 @@ def read_archive(manifest, archive_path=None):
     if hashlib.sha256(data).hexdigest() != manifest["archive"]["sha256"]:
         raise ValueError("Archive SHA-256 mismatch; no schemas were written")
 
-    expected_names = {"manifest.json", *manifest["files"]}
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         members = archive.getmembers()
         names = [member.name for member in members]
         if len(names) != len(set(names)):
             raise ValueError("Archive contains duplicate paths")
-        if set(names) != expected_names:
+        if "manifest.json" not in names or any(not SCHEMA_PATH.fullmatch(n) for n in names if n != "manifest.json"):
             raise ValueError("Archive members do not match the pinned manifest")
         if any(member.type not in {tarfile.REGTYPE, tarfile.AREGTYPE} for member in members):
             raise ValueError("Archive may contain only regular files (no links or directories)")
 
         internal = _json(archive.extractfile("manifest.json").read())
-        if internal != {key: value for key, value in manifest.items() if key != "archive"}:
+        if not isinstance(internal, dict) or not isinstance(internal.get("files"), dict):
+            raise ValueError("Invalid internal archive manifest")
+        expected = {key: value for key, value in manifest.items() if key not in {"archive", "profile"}}
+        if "profile" in manifest:
+            # The archive checksum pins the original file list. The project lock
+            # records hashes of the selected, derived schemas instead.
+            expected["files"] = internal["files"]
+        if internal != expected:
             raise ValueError("Internal archive manifest does not match the pinned manifest")
         # JSON booleans and numbers can compare equal in Python; apply the same
         # type checks to the internal manifest as to the consumer's lock.
         validate_manifest({**internal, "archive": manifest["archive"]})
+        if (set(names) != {"manifest.json", *internal["files"]}
+                or not manifest["files"].keys() <= internal["files"].keys()):
+            raise ValueError("Archive members do not match the pinned manifest")
         schemas = {}
-        for name, entry in manifest["files"].items():
+        for name, entry in internal["files"].items():
             content = archive.extractfile(name).read()
             _verify_schema(content, entry, name)
+            if "profile" in manifest:
+                if name not in manifest["files"]:
+                    continue
+                content = production_schema(name, content, manifest["files"])
+                _verify_schema(content, manifest["files"][name], name)
             schemas[name.removeprefix("rde/")] = content
     return schemas
 

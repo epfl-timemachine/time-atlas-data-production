@@ -47,7 +47,7 @@ from timeatlas.RDEModel import (  # noqa: E402
     UUIDManager,
 )
 from timeatlas.TimeAtlas import RDECollection  # noqa: E402
-from timeatlas.production import get_area_uuids, csv_seed  # noqa: E402
+from timeatlas.production import csv_seed  # noqa: E402
 
 
 IIIF_BASE_URL = "https://image-timemachine.epfl.ch/iiif/3"
@@ -58,7 +58,6 @@ with open(SCRIPT_DIR / "dataproduction_config.json", encoding="utf-8") as f:
 uuid_mgr = UUIDManager(DATA_CONFIG["UUID_NAMESPACE"])
 DS_SLUG = DATA_CONFIG["DATASET_CONFIGURATION"]["slug"]
 DS_UUID = uuid_mgr._generate_uuid(DS_SLUG)
-AREA_UUIDS = get_area_uuids(DATA_CONFIG["AREA_LOCS"])
 
 
 def _parse_start_date(date_obj: dict, fallback: str) -> str:
@@ -272,7 +271,6 @@ dataset = Dataset.constructor_from_dataconfiguration_file_and_dataframe(
     ds_id=DS_UUID,
 )
 dataset.time_range = RDETimeRange(min_date, max_date)
-dataset.has_areas = AREA_UUIDS
 dataset.version = "1.0"
 
 

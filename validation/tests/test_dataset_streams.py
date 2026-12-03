@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from utils.export_dataset_streams import batches, current_dataset, shared_index, write_package
+from utils.prepare_data_for_upload import copy_file, should_include_file
 from validation.validate_data import validate_iiif_file_and_report
 
 
@@ -20,6 +21,32 @@ def save(folder, filename, kind, *objects):
 
 
 class DatasetStreamsTests(unittest.TestCase):
+    def test_dataset_and_map_exports_use_current_fields(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "rde"
+            folder = root / "datasets" / "sample"
+            metadata = [{"label": {"en": ["Parcel size"]}, "value": {"en": ["18 m²"]}}]
+            ds = save(folder, "dataset.json", "dataset", {
+                "id": "d", "slug": "sample", "metadata": metadata, "obsolete_link": ["x"],
+            })
+            extent = [1, 2, 3, 4]
+            map_file = save(root / "maps" / "sample", "map.json", "map", {
+                "id": "m", "layers": [], "extent": extent, "obsolete_link": ["x"],
+            })
+            retired = save(root / "retired" / "data", "x.json", "retired", {"id": "x"})
+            self.assertFalse(should_include_file(retired, root))
+            package, _, _ = write_package(folder, root / "streams", shared_index(root), current_dataset(folder))
+            envelopes = [json.loads(line) for line in package.read_text().splitlines()]
+            staged = Path(tmp) / "staged"
+            for envelope, path in zip(envelopes, (ds, map_file), strict=True):
+                self.assertTrue(should_include_file(path, root))
+                self.assertTrue(copy_file(path, staged, root))
+                copied = json.loads((staged / path.relative_to(root.parent)).read_bytes())
+                self.assertEqual(copied["rde_objects"], envelope["rde_objects"])
+                self.assertNotIn("obsolete_link", envelope["rde_objects"][0])
+            self.assertEqual(envelopes[0]["rde_objects"][0]["metadata"], metadata)
+            self.assertEqual(envelopes[1]["rde_objects"][0]["extent"], extent)
+
     def test_complete_shards_and_shared_geometry_survive_packaging(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

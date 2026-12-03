@@ -14,7 +14,6 @@ MAP_SLUG = "switzerland-qbuildings-map"
 MAP_UUID = str(uuid.uuid5(LMAP_UUID5_NS, MAP_SLUG))
 vector_layer_slug = f"{MAP_SLUG}-vector-layer"
 vector_layer_uuid = str(uuid.uuid5(LMAP_UUID5_NS, vector_layer_slug))
-swiss_area_uuids = get_area_uuids_from_slugs('../../areas/data', ['country-switzerland-area'])
 zoom_lvl= [11,21]
 
 layer_name = {"en": ["Footprints of buildings from the Qbuildings project"], "fr": ["Empreintes des bâtiments du projet Qbuildings"], "it": ["Impronte degli edifici del progetto Qbuildings"]}
@@ -51,7 +50,6 @@ map_1888 = produce_map_obj(
     "1.0",
     TR_OBJ,
     [vector_layer],
-    areas_id=swiss_area_uuids
 )
 
 save_data_file_if_different('', 'map', [map_1888], 'switzerland_qbuildings_map', RDEType.MAP.value)

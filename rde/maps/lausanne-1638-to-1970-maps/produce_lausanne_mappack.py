@@ -34,7 +34,6 @@ for index, r in df.iterrows():
     basemap_layer_uuid = str(uuid.uuid5(VMAP_UUID5_NS, bm_slug))
     zoom_lvl= [11,21]
 
-    lausanne_area_uuids = get_area_uuids_from_slugs('../../areas/data', ['city-lausanne-area', 'country-switzerland-area'])
     bm_layer = produce_layer_obj(basemap_layer_uuid,
                                             bm_slug,
                                             {
@@ -86,7 +85,6 @@ for index, r in df.iterrows():
                                 "1.0",
                                 tuple_TR,
                                 layers,
-                                areas_id=lausanne_area_uuids
                                 )
     maps.append(map_obj)
 

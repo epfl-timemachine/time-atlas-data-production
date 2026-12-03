@@ -25,10 +25,9 @@ Then open `rde/datasets/<dataset-slug>/dataproduction_config.json` and fill in a
 
 | Field | What to fill |
 |---|---|
-| `UUID_NAMESPACE` | Unique URL identifying this dataset, e.g. `https://timemachine.epfl.ch/<area>/<dataset-slug>` |
+| `UUID_NAMESPACE` | Unique URL identifying this dataset, e.g. `https://timemachine.epfl.ch/<place>/<dataset-slug>` |
 | `TIMERANGE_MINIMUM` | Start date of the dataset's coverage (format `YYYYMMDD`) |
 | `TIMERANGE_MAXIMUM` | End date of the dataset's coverage (format `YYYYMMDD`) |
-| `AREA_LOCS` | List of area UUIDs the dataset belongs to |
 | `DATASET_CONFIGURATION.slug` | URL-safe slug matching the folder name |
 | `DATASET_CONFIGURATION.name` | Multilingual display name, e.g. `{"en": "...", "fr": "..."}` |
 | `DATASET_CONFIGURATION.description` | Multilingual description of the dataset |

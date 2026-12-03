@@ -20,6 +20,9 @@ from src.sommarioni_manifests import native_registry_canvases, transcription_tex
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT))
+from utils.rde_envelopes import read_envelope
+
 REVIEW = ROOT/"data-venice/data-alignment/1808_Sommarioni/annotation_regions/review-full"
 SLUG = "venice-1808-sommarioni-region-preview"
 MAP = "venice-1808-map-region-preview"
@@ -198,14 +201,13 @@ def sources(output, scans, maps):
 
 def resources(output):
     dataset=output/"datasets"/SLUG
-    ds=read(HERE/"dataset.json")
+    ds=read_envelope(HERE/"dataset.json")
     item=ds["rde_objects"][0]
     item["id"]=ident(item["id"])
     item["slug"]=SLUG
     for lang in item["name"]:
         item["name"][lang]=["Sommarioni 1808 · "+{"en":"Annotation review","fr":"Revue des annotations","it":"Revisione delle annotazioni","de":"Annotationsprüfung"}.get(lang,"Annotation review")]
     item["sources"]=list(map(ident,item["sources"]))
-    item["has_areas"]=list(map(ident,item["has_areas"]))
     conf=item["configuration"];conf["display_thumbnail"]=True
     template=next(f for f in conf["metadata_field_config"] if f["id"]=="page_number")
     for key,label in [("source_region_page","Annotated source page"),("source_region_status","Source region evidence"),("source_region_note","Source reading note")]:
@@ -217,16 +219,13 @@ def resources(output):
         o["has_geometries"]=list(map(ident,o["has_geometries"]))
         o["part_of_point_of_interest"]=True
     write(dataset/"observations.json",obs)
-    for fn in ["city-venice-area","country-italy-area"]:
-        a=read(ROOT/"rde/areas/data"/(fn+".json"));v=a["rde_objects"][0];v["id"]=ident(v["id"]);v["slug"]+="-sommarioni-region-preview"
-        write(output/"areas"/(fn+".json"),a)
     for fn in ["map","layers","geometries"]:
-        m=read(ROOT/"rde/maps/venice-1808-sommarioni"/(fn+".json"))
+        m=read_envelope(ROOT/"rde/maps/venice-1808-sommarioni"/(fn+".json"))
         for obj in m["rde_objects"]:
             obj["id"]=ident(obj["id"])
             if fn=="map":
                 obj["slug"]=MAP
-                obj["layers"]=list(map(ident,obj["layers"]));obj["areas"]=list(map(ident,obj["areas"]))
+                obj["layers"]=list(map(ident,obj["layers"]))
             elif fn=="layers":
                 obj["slug"]+="-region-preview";obj["map"]=ident(obj["map"])
                 for config in obj["layer_configurations"]:
@@ -262,7 +261,7 @@ def validate_package(output):
                     "--only-boolean-candidates", "--skip-height-enrichment", "--output-dir", str(pois)],
                    cwd=ROOT/"rde/pois", check=True)
     package_points(output)
-    directories = [dataset, output/"maps"/MAP, output/"areas", pois]
+    directories = [dataset, output/"maps"/MAP, pois]
     files = [f for directory in directories for f in sorted(directory.glob("*.json"))]
     subprocess.run([sys.executable, "validate_data.py", "--error_interrupt",
                     *[arg for f in files for arg in ("--file", str(f))]], cwd=ROOT/"validation", check=True)
