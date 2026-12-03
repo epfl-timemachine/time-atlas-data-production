@@ -4,10 +4,9 @@ produce_cini_data_v2.py
 Rewrite of produce_cini_data.py using the timeatlas library classes
 directly, without procedural wrappers from utils/data_modeling or utils/iiif.
 
-UUID seeds for Geometry / HR / Observation replicate the CSV-serialisation
-strategy of the legacy script so all RDE object UUIDs are byte-for-byte
-identical between the two versions.  IIIF document UUIDs (canvas, annotation,
-manifest) may differ; their structure and ordering are consistent.
+Historical records and observations retain their legacy UUIDs. Geometry UUIDs
+use a separate seed because numeric building IDs overlap with image numbers.
+The point-cloud producer reads the resulting edifici_id_to_geom_uuid.json.
 """
 
 import io, json, os, sys
@@ -229,4 +228,5 @@ full_collection.save_rde_to_files(MAP_FOLDER, overwrite=True, rde_types=[Geometr
 print(f'Saved {len(geometries)} geometries → {MAP_FOLDER}')
 
 full_collection.save_rde_to_files('.', overwrite=True, rde_types=[HistoricalRecord, Observation, Dataset])
+Path("dataset.json").replace("datasets.json")
 print(f'Saved {len(hrs)} HRs, {len(obs_list)} observations, 1 dataset → current dir')

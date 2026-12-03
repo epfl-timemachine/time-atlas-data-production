@@ -162,7 +162,7 @@ dataset.version = "1.0"
 
 # 6. Validate and save
 full_collection = RDECollection(hrs + obs_list + [dataset] + geometries)
-points_of_interest = full_collection.consolidate_data()
+points_of_interest = full_collection.aggregate_observations_into_points_of_interest()
 print(
     f"Produced {len(points_of_interest)} points of interest from "
     f"{len(obs_list)} observations."

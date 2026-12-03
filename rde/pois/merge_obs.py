@@ -11,6 +11,7 @@ import argparse
 parent_dir = os.path.abspath('../../')
 if parent_dir not in sys.path: sys.path.insert(0, parent_dir)
 from utils.data_modeling import *
+from utils.export_dataset_streams import batches
 
 # Parse command line arguments
 parser = argparse.ArgumentParser(description='Merge observations and create POIs from dataset folders.')
@@ -18,6 +19,8 @@ parser.add_argument('--filter', type=str, default=None,
                     help='Filter for dataset folder names (substring match). If not provided, all datasets are processed.')
 parser.add_argument('--output-dir', type=str, default='',
                     help='Directory for points_of_interest.json. Defaults to the shared rde/pois directory.')
+parser.add_argument('--dataset-dir', type=str, default=None,
+                    help='Process one dataset directory directly, including datasets outside rde/datasets.')
 parser.add_argument('--skip-height-enrichment', action='store_true',
                     help='Do not send coordinates to MapTiler; store neutral 0.0 terrain/building heights instead.')
 parser.add_argument('--only-boolean-candidates', action='store_true',
@@ -28,7 +31,14 @@ parser.add_argument('--only-boolean-candidates', action='store_true',
                     ))
 args = parser.parse_args()
 
-all_datasets = [f for f in os.listdir('../datasets') if os.path.isdir(os.path.join('../datasets', f))]
+if args.dataset_dir:
+    dataset_dir = os.path.abspath(args.dataset_dir)
+    if not os.path.isdir(dataset_dir):
+        parser.error(f"Dataset directory does not exist: {dataset_dir}")
+    all_datasets = [os.path.basename(dataset_dir)]
+    all_obs_files = []
+else:
+    all_datasets = [f for f in os.listdir('../datasets') if os.path.isdir(os.path.join('../datasets', f))]
 
 def find_all_observations_from_dataset_folder(dataset_folder: str) -> list:
     all_files = os.listdir(dataset_folder)
@@ -36,12 +46,16 @@ def find_all_observations_from_dataset_folder(dataset_folder: str) -> list:
     return obs_files
 
 # Apply filter if provided
-if args.filter:
-    all_datasets = [ds for ds in all_datasets if args.filter in ds]
-    print(f"Filtering datasets with '{args.filter}': {len(all_datasets)} dataset(s) matched.")
+if args.dataset_dir:
+    all_obs_files = find_all_observations_from_dataset_folder(dataset_dir)
+else:
+    if args.filter:
+        all_datasets = [ds for ds in all_datasets if args.filter in ds]
+        print(f"Filtering datasets with '{args.filter}': {len(all_datasets)} dataset(s) matched.")
 dobs_suffix = 'observations'
-all_obs_files = [find_all_observations_from_dataset_folder(os.path.join('../datasets', ds)) for ds in all_datasets]
-all_obs_files = [item for sublist in all_obs_files for item in sublist]  # Flatten the list of lists
+if not args.dataset_dir:
+    all_obs_files = [find_all_observations_from_dataset_folder(os.path.join('../datasets', ds)) for ds in all_datasets]
+    all_obs_files = [item for sublist in all_obs_files for item in sublist]  # Flatten the list of lists
 obs_data = []
 all_datasets, all_obs_files
 for fp in all_obs_files:
@@ -130,6 +144,17 @@ poi_data = [
     for _, row in gdf_height.iterrows()
 ]
 
+if args.only_boolean_candidates:
+    # A mixed batch can contain new observations and observations already linked
+    # to PoIs in the output being replaced. Keep those previously resolved PoIs.
+    linked_ids = {o['part_of_point_of_interest'] for o in obs_data_pre_filtering
+                  if isinstance(o['part_of_point_of_interest'], str)}
+    linked_ids.difference_update(poi['id'] for poi in poi_data)
+    if linked_ids:
+        for prior in batches(Path(args.output_dir), 'points_of_interest'):
+            with prior.open(encoding='utf-8') as stream:
+                poi_data.extend(poi for poi in json.load(stream)['rde_objects'] if poi['id'] in linked_ids)
+
 QA_check_uuid_are_unique(pd.DataFrame(poi_data))
 if args.output_dir:
     os.makedirs(args.output_dir, exist_ok=True)
@@ -141,7 +166,7 @@ save_data_file_if_different(
     RDEType.POI.value,
     related_dataset_slugs=all_datasets if args.output_dir else None,
 )
-print(f"Produced {len(poi_data)} PoIs from {original_count} Obs (aggregation rate of {(original_count - new_count) / original_count * 100:.2f}%) by aggregating Obs based on rounded coordinates.")
+print(f"Aggregated {original_count} observations into {new_count} PoIs. Output contains {len(poi_data)} PoIs.")
 
 obs_uuid_to_poi_uuid = {}
 for _, row in df_obs_grouped.iterrows():

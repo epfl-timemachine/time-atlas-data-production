@@ -18,6 +18,8 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import geopandas as gpd
 import pandas as pd
@@ -33,6 +35,7 @@ if timeatlas_dir not in sys.path:
 
 from timeatlas.DocumentModel import Annotation, Collection, Document, Model, Page
 from timeatlas.RDEModel import (
+    Area,
     Dataset,
     Geometry,
     HistoricalRecord,
@@ -299,6 +302,18 @@ collection_3d = Collection(
 with open(f"iiif/collections/{collection_3d_manifest_uid}.json", "w", encoding="utf-8") as f:
     json.dump(collection_3d.to_iiif(IIIF_BASE_URL, with_thumbnails=False), f, indent=2, ensure_ascii=False)
 
+# Refresh the combined manifest stream from exactly the files produced in this run.
+with NamedTemporaryFile(mode="w", dir="iiif", encoding="utf-8", delete=False) as stream:
+    temporary = Path(stream.name)
+    try:
+        for manifest_id in sorted([*documents_2d, *documents_3d]):
+            with Path(f"iiif/manifests/{manifest_id}.json").open(encoding="utf-8") as source:
+                stream.write(json.dumps(json.load(source), ensure_ascii=False, separators=(",", ":")) + "\n")
+        stream.close()
+        temporary.replace("iiif/manifests.jsonl")
+    finally:
+        temporary.unlink(missing_ok=True)
+
 
 # 6. Dataset object
 df.rename(columns={"volume [m3]": "volume"}, inplace=True)
@@ -306,7 +321,7 @@ labels_order = list(DATA_CONFIG["DATASET_CONFIGURATION"]["labels"].keys())
 dataset = Dataset.constructor_from_dataconfiguration_file_and_dataframe(
     "dataproduction_config_edifici.json",
     df[[column for column in labels_order if column in df.columns]],
-    sources=[collection_manifest_uid],
+    sources=[collection_manifest_uid, collection_3d_manifest_uid],
     ds_id=DS_UUID,
 )
 
@@ -321,8 +336,10 @@ referenced_geometries = [
 ]
 
 full_collection = RDECollection(historical_records + observations + [dataset] + referenced_geometries)
+full_collection.produce_area_from_current_extent()
 full_collection.validate_data()
 print("Validation passed.")
 
-full_collection.save_rde_to_files(".", overwrite=True, rde_types=[HistoricalRecord, Observation, Dataset])
+full_collection.save_rde_to_files(".", overwrite=True, rde_types=[HistoricalRecord, Observation, Dataset, Area])
+os.replace("dataset.json", "datasets.json")
 print(f"Saved {len(historical_records)} HRs, {len(observations)} observations, and 1 dataset.")

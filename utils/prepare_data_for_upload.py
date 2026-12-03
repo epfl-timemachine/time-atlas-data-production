@@ -85,20 +85,27 @@ def should_include_file(file_path, rde_path):
     
     parts = rel_path.parts
     filename = file_path.name
+    if file_path.suffix == '.jsonl':
+        return (len(parts) >= 4 and parts[0] in {'datasets', 'demo-datasets'}
+                and 'iiif' in parts[2:-1] and 'src' not in parts)
     
     # Skip if any parent directory is named 'src'
     if 'src' in parts:
         return False
     
-    # Check if file is in datasets folder
-    if len(parts) >= 2 and parts[0] == 'datasets':
-        # For datasets, check if file is directly in rde/datasets/<dataset_name>/
+    # Check if file is in a dataset folder (including demo-datasets).
+    if len(parts) >= 2 and parts[0] in {'datasets', 'demo-datasets'}:
+        # Include standard RDE envelopes directly in the dataset folder
         # and matches one of the filenames in FILENAMES_TO_KEEP
         if len(parts) == 3:
+            if filename == 'dataset.json':
+                return not file_path.with_name('datasets.json').exists()
             return filename in FILENAMES_TO_KEEP or is_historical_record_batch(filename)
         
         # Include all files from iiif folders (rde/datasets/<dataset_name>/iiif/...)
         if len(parts) >= 3 and 'iiif' in parts:
+            return True
+        if len(parts) == 5 and parts[2:4] == ('annotations', 'annotation-collections'):
             return True
         
         # Any other location in datasets (deeper nesting) should be excluded
@@ -136,7 +143,7 @@ def find_json_files(rde_path):
         
         # Find all .json files in current directory
         for file in files:
-            if file.endswith('.json'):
+            if file.endswith(('.json', '.jsonl')):
                 file_path = root_path / file
                 if should_include_file(file_path, rde_path):
                     json_files.append(file_path)
@@ -204,7 +211,7 @@ def main(argv=None):
     # Find JSON files
     print(f"\n[2/4] Scanning for JSON files...")
     print(f"  - Excluding files under 'src' folders")
-    print(f"  - Including files from rde/datasets/<dataset>/ matching FILENAMES_TO_KEEP")
+    print(f"  - Including files from rde/datasets and rde/demo-datasets matching FILENAMES_TO_KEEP")
     print(f"  - Including all files from rde/datasets/<dataset>/iiif/")
     print(f"  - Including files from rde/areas/<area>/data/")
     json_files = find_json_files(rde_path)

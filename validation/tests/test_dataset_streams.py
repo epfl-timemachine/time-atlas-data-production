@@ -1,0 +1,76 @@
+import json
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from utils.export_dataset_streams import batches, current_dataset, shared_index, write_package
+from validation.validate_data import validate_iiif_file_and_report
+
+
+def save(folder, filename, kind, *objects):
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / filename
+    path.write_text(json.dumps({
+        "type_in_file": [kind], "name": path.stem, "creation_time": "2026-01-01",
+        "rde_objects": [dict(rde_type=kind, **fields) for fields in objects],
+    }), encoding="utf-8")
+    return path
+
+
+class DatasetStreamsTests(unittest.TestCase):
+    def test_complete_shards_and_shared_geometry_survive_packaging(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "datasets" / "sample"
+            save(folder, "datasets.json", "dataset", {"id": "d", "slug": "sample"})
+            for i in range(1, 12):
+                save(folder, f"historical_records_[{i}].json", "historical_record",
+                     {"id": f"h{i}", "dataset": "d", "has_observations": ["o"] if i == 1 else []})
+            observation = {"id": "o", "historical_record": "h1", "has_geometries": ["g1"],
+                           "part_of_point_of_interest": None}
+            save(folder, "observations.json", "observation", observation)
+            save(root / "maps" / "sample", "geometries.json", "geometry", {"id": "g1"}, {"id": "g2"})
+            index = shared_index(root)
+            dataset = current_dataset(folder)
+            path, counts, external = write_package(folder, root / "streams", index, dataset)
+            self.assertEqual(dict(counts), dict(dataset=1, historical_record=11, observation=1, geometry=2))
+            self.assertEqual(external, {})
+            package = path.read_bytes()
+            envelopes = [json.loads(line) for line in package.splitlines()]
+            self.assertEqual([e["rde_objects"][0]["id"] for e in envelopes[1:12]],
+                             [f"h{i}" for i in range(1, 12)])
+            self.assertEqual(envelopes[1]["related_dataset_slugs"], ["sample"])
+            for invalid in (dict(observation, part_of_point_of_interest=True),
+                            dict(observation, historical_record="missing")):
+                save(folder, "observations.json", "observation", invalid)
+                with self.assertRaises(ValueError):
+                    write_package(folder, root / "streams", index, dataset)
+                self.assertEqual(path.read_bytes(), package)
+
+    def test_shard_gaps_and_unrepresented_geometry_are_errors(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            save(root, "observations_2.json", "observation", {"id": "o"})
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                batches(root, "observations")
+            folder = root / "maps" / "sample"
+            save(folder, "geometries.json", "geometry", {"id": "current"})
+            save(folder, "geometries_[1].json", "geometry", {"id": "missing"})
+            with self.assertRaisesRegex(ValueError, "missing from"):
+                shared_index(root)
+
+    def test_iiif_jsonl_reports_both_malformed_and_schema_invalid_lines(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "manifests.jsonl"
+            valid = {"id": "local-id", "type": "Manifest", "label": {"en": ["Volume"]}, "items": []}
+            path.write_text(json.dumps(valid) + "\n", encoding="utf-8")
+            self.assertTrue(validate_iiif_file_and_report(path))
+            with path.open("a", encoding="utf-8") as stream:
+                stream.write("broken\n{}\n")
+            messages = StringIO()
+            with redirect_stdout(messages):
+                self.assertFalse(validate_iiif_file_and_report(path))
+            self.assertIn(f"{path}:2", messages.getvalue())
+            self.assertIn(f"{path}:3", messages.getvalue())

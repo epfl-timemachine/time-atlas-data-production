@@ -287,5 +287,5 @@ Study these existing production scripts to see each pattern in action:
 
 | Pattern | Reference Script |
 |---|---|
-| Polygon geometry → centroid obs, N:1 cardinality | `rde/datasets/venice-1808-sommarioni/produce_sommarioni_data.py` |
-| Point coordinates in source, 1:1 cardinality | `rde/datasets/lausanne-mhl-iconographie/produce_mhl_icono_data.py` |
+| Polygon geometry → centroid obs, N:1 cardinality | `rde/datasets/venice-1808-sommarioni/produce_sommarioni_data_v2.py` |
+| Point coordinates in source, 1:1 cardinality | `rde/datasets/lausanne-mhl-iconographie/produce_mhl_icono_data_v2.py` |

@@ -205,4 +205,5 @@ full_collection.save_rde_to_files(MAP_FOLDER, overwrite=True, rde_types=[Geometr
 print(f'Saved {len(geometries)} geometries → {MAP_FOLDER}')
 
 full_collection.save_rde_to_files('.', overwrite=True, rde_types=[HistoricalRecord, Observation, Dataset])
+Path("dataset.json").replace("datasets.json")
 print(f'Saved {len(hrs)} HRs, {len(obs_list)} Obs, 1 Dataset → .')

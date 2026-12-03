@@ -30,7 +30,7 @@ DS_UUID = str(uuid.uuid5(LTM_UUID5_NS, DS_SLUG))
 
 MAP_FOLDER = '../../maps/lausanne-1888-cadastre-renove/'
 cadaster_layer_uuid = get_layer_uuid(get_filepath_like(MAP_FOLDER+'layers', 'json'), 'vector')
-lausanne_area_uuids = get_area_uuids_from_slugs('../../areas/data', DATA_CONFIG['AREA_SLUGS'])
+lausanne_area_uuids = [get_single_object_uuid(path) for path in DATA_CONFIG['AREA_LOCS']]
 
 DS_OBJ = (DS_UUID, DS_SLUG)
 TR_OBJ = (datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MINIMUM']), datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MAXIMUM'], match_to_end=True))
@@ -125,15 +125,11 @@ obs_df['has_geometry'] = obs_df['point_id'].map(point_gdf.set_index('index')['ge
 tpe = 'parcel ownership'
 obs_from_row = lambda v: produce_obs_obj(v.uuid, TR_OBJ, DS_UUID, v.hr_uuid, tpe, v.coordinate, None if pd.isna(v.has_geometry) else [v.has_geometry])
 obs = [obs_from_row(v) for _, v in obs_df.reset_index().iterrows()]
-gdf_obs = gpd.GeoDataFrame(obs)
-gdf_obs = gdf_obs.set_index('id').set_crs('EPSG:4326')
-# when the geodataframe is serialized, the label of the geometry column is lost (default to geometry), doing it here makes it explicit and make the save_data_file_if_different work.
-gdf_obs = gdf_obs.rename(columns={'coordinate': 'geometry'})
-gdf_obs = gdf_obs.set_geometry('geometry')
-QA_check_uuid_are_unique(gdf_obs.reset_index())
+observation_rows = pd.DataFrame(obs)
+QA_check_uuid_are_unique(observation_rows)
 obs_shorthand = 'lausanne_1888_cadastre_renove_observations'
-save_data_file_if_different(DATA_FOLDER, 'observations', gdf_obs, obs_shorthand, RDEType.OBS.value)
-QA_check_unique_uuid_in_uuid_array(gdf_obs.reset_index(), 'has_geometries')
+QA_check_unique_uuid_in_uuid_array(observation_rows, 'has_geometries')
+save_data_file_if_different(DATA_FOLDER, 'observations', obs, obs_shorthand, RDEType.OBS.value)
 
 #HR RDE Production
 exclude_hr_labels = {

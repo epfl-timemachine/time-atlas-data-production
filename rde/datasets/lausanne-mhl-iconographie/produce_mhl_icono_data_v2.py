@@ -33,14 +33,17 @@ if timeatlas_dir not in sys.path:
 from timeatlas.DocumentModel import Annotation, Collection, Document, Page
 from timeatlas.RDEModel import (
     Dataset,
+    HeightInfo,
     HistoricalRecord,
     MultiLingualValue,
     Observation,
+    PointOfInterest,
     RDETimeRange,
     UUIDManager,
 )
 from timeatlas.TimeAtlas import RDECollection
 from timeatlas.production import datetime_from_int, csv_seed
+from utils.get_terrain_and_building_heights import processing_points
 
 IIIF_BASE_URL = "https://image-timemachine.epfl.ch/iiif/3"
 
@@ -108,41 +111,53 @@ df = gdf.merge(df_wh[["image_url", "image_id", "width", "height", "media_type"]]
 df["display_title"] = df.apply(lambda row: f"({row['file_reference']}) {row['titre']}", axis=1)
 df["image_fp"] = df["image_id"].apply(lambda image_id: "lausanne/mhl_iconographie/" + image_id)
 
-os.makedirs("iiif/manifests", exist_ok=True)
 os.makedirs("iiif/collections", exist_ok=True)
 
 documents: dict[str, Document] = {}
-for _, row in tqdm(df.iterrows(), total=len(df), desc="IIIF manifests"):
-    manifest_uuid = uuid_mgr._generate_uuid(csv_seed(row, ["id"], "photograph_manifest"))
-    canvas_uuid = uuid_mgr._generate_uuid(f"{DS_UUID}_{manifest_uuid}_0")
-    description = row["description"] if pd.notna(row["description"]) else "No description available."
+manifest_jsonl_tmp = "iiif/manifests.jsonl.tmp"
+with open(manifest_jsonl_tmp, "w", encoding="utf-8") as manifests_file:
+    for _, row in tqdm(df.iterrows(), total=len(df), desc="IIIF manifests"):
+        manifest_uuid = uuid_mgr._generate_uuid(csv_seed(row, ["id"], "photograph_manifest"))
+        canvas_uuid = uuid_mgr._generate_uuid(f"{DS_UUID}_{manifest_uuid}_0")
+        description = row["description"] if pd.notna(row["description"]) else "No description available."
 
-    page = Page(
-        id=canvas_uuid,
-        label=MultiLingualValue({"en": [row["display_title"]]}),
-        format=row["media_type"],
-        range_idx=0,
-        height=int(row["height"]),
-        width=int(row["width"]),
-        object_ref=row["image_fp"],
-        annotations=[
-            Annotation(
-                id=uuid_mgr._generate_uuid(f"annotation_{canvas_uuid}_{row['hr_uuid']}"),
-                lang="en",
-                value=row["display_title"],
-                hr_id=row["hr_uuid"],
-                external_resource=row["record_url"],
-            )
-        ],
-    )
-    document = Document(
-        id=manifest_uuid,
-        label=MultiLingualValue({"en": [f"{row['display_title']} {description}"]}),
-        items=[page],
-    )
-    documents[manifest_uuid] = document
-    with open(f"iiif/manifests/{manifest_uuid}.json", "w", encoding="utf-8") as f:
-        json.dump(document.to_iiif(uuid_mgr, IIIF_BASE_URL), f, indent=2, ensure_ascii=False)
+        page = Page(
+            id=canvas_uuid,
+            label=MultiLingualValue({"en": [row["display_title"]]}),
+            format=row["media_type"],
+            range_idx=0,
+            height=int(row["height"]),
+            width=int(row["width"]),
+            object_ref=row["image_fp"],
+            annotations=[
+                Annotation(
+                    id=uuid_mgr._generate_uuid(f"annotation_{canvas_uuid}_{row['hr_uuid']}"),
+                    lang="en",
+                    value=row["display_title"],
+                    hr_id=row["hr_uuid"],
+                    external_resource=row["record_url"],
+                )
+            ],
+        )
+        document = Document(
+            id=manifest_uuid,
+            label=MultiLingualValue({"en": [f"{row['display_title']} {description}"]}),
+            items=[page],
+        )
+        documents[manifest_uuid] = document
+        manifests_file.write(
+            json.dumps(document.to_iiif(uuid_mgr, IIIF_BASE_URL), ensure_ascii=False, separators=(",", ":"))
+            + "\n"
+        )
+
+os.replace(manifest_jsonl_tmp, "iiif/manifests.jsonl")
+
+# Remove the previous one-file-per-manifest output after the combined file is complete.
+legacy_manifests_dir = Path("iiif/manifests")
+if legacy_manifests_dir.exists():
+    for old_manifest in legacy_manifests_dir.glob("*.json"):
+        old_manifest.unlink()
+    legacy_manifests_dir.rmdir()
 
 collection_uuid = uuid_mgr._generate_uuid(f"{DS_SLUG}_collection")
 collection = Collection(
@@ -194,5 +209,23 @@ dataset = Dataset.constructor_from_dataconfiguration_file_and_dataframe(
 
 # 6. Save RDE data
 full_collection = RDECollection(hrs + obs_list + [dataset])
-full_collection.save_rde_to_files(".", overwrite=True, rde_types=[HistoricalRecord, Observation, Dataset])
-print(f"Saved {len(hrs)} HRs, {len(obs_list)} observations, 1 dataset -> .")
+poi_list = full_collection.aggregate_observations_into_points_of_interest()
+if poi_list:
+    poi_by_id = {poi.id: poi for poi in poi_list}
+    poi_heights = processing_points(
+        gpd.GeoDataFrame(
+            {"poi_id": [poi.id for poi in poi_list]},
+            geometry=[poi.geometry for poi in poi_list],
+            crs="EPSG:4326",
+        )
+    )
+    # Height lookup sorts points by tile; match by UUID to retain their locations.
+    for row in poi_heights.itertuples():
+        poi_by_id[row.poi_id].height = HeightInfo(
+            terrain=float(row.terrain_height),
+            building=float(row.building_height),
+        )
+final_collection = RDECollection(hrs + obs_list + [dataset] + poi_list)
+final_collection.save_rde_to_files(".", overwrite=True, rde_types=[HistoricalRecord, Observation, Dataset, PointOfInterest])
+Path("dataset.json").replace("datasets.json")
+print(f"Saved {len(hrs)} HRs, {len(obs_list)} observations, {len(poi_list)} PoIs with heights, 1 dataset -> .")

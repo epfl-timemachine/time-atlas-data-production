@@ -66,6 +66,19 @@ def build_validator(schema_directory=None, schema_manifest=None):
 
 
 def validate_iiif_file_and_report(fp: str, raise_error=False):
+    path = Path(fp)
+    if path.suffix == '.jsonl':
+        valid = True
+        with path.open(encoding='utf-8') as stream:
+            for number, line in enumerate(stream, start=1):
+                if not _validate_iiif_text(line, f'{path}:{number}', raise_error):
+                    valid = False
+        return valid
+    else:
+        return _validate_iiif_text(path.read_text(encoding='utf-8'), path, raise_error)
+
+
+def _validate_iiif_text(text, fp, raise_error):
     # RDE validation and imports must not require the separate IIIF validator.
     if __package__:
         from .iiif_validation.schemavalidator import validate
@@ -73,7 +86,7 @@ def validate_iiif_file_and_report(fp: str, raise_error=False):
         from iiif_validation.schemavalidator import validate
 
     try:
-        err_reports = validate(Path(fp).read_text(encoding="utf-8"))
+        err_reports = validate(text)
         if err_reports['warnings'] and len(err_reports['warnings']) > 0:
             print(f"{len(err_reports['warnings'])} warnings found in {fp}:")
             for warning in err_reports['warnings']:
@@ -81,12 +94,16 @@ def validate_iiif_file_and_report(fp: str, raise_error=False):
         if err_reports['errorList'] and len(err_reports['errorList']) > 0:
             print(f"{len(err_reports['errorList'])} errors found in {fp}:")
             for error in err_reports['errorList']:
-                print('Error:', error)
+                print(f"Error at {error['path']}: {error['description']}")
             if raise_error:
-                raise Exception('Validation errors found: ', err_reports['errorList'])
+                raise ValueError(f"IIIF schema validation failed for {fp}")
+            return False
+        return True
     except Exception as error:
         print(f"Error validating {fp}: {error}")
-        raise
+        if raise_error:
+            raise
+        return False
 
 
 def _validation_error_message(error):
@@ -216,22 +233,28 @@ def main(argv=None):
         for dataset in dataset_list:
             iiif_path = dataset / 'iiif'
             if iiif_path.exists():
-                collections = [path for path in (iiif_path / 'collections').iterdir() if path.suffix == '.json']
+                collections = sorted((iiif_path / 'collections').glob('*.json'))
                 if len(collections) > 1:
                     print('Multiple collections found in', dataset.name, ' is this expected?')
                     print('Validating collection manifests of', dataset.name)
                 else:
                     print('Validating collection manifest of', dataset.name)
                 for collection in collections:
-                    validate_iiif_file_and_report(collection)
-                manifests = list((iiif_path / 'manifests').iterdir())
-                print('Validating ', len(manifests), ' manifests of ', dataset.name)
+                    if not validate_iiif_file_and_report(collection, raise_error=args.error_interrupt):
+                        valid = False
+                manifests = sorted((iiif_path / 'manifests').glob('*.json'))
+                manifests += sorted((iiif_path / 'manifests').glob('*.jsonl'))
+                manifests += sorted(iiif_path.glob('manifests.jsonl'))
+                print('Validating', len(manifests), 'manifest files of', dataset.name)
                 for manifest in manifests:
-                    if manifest.suffix == '.json':
-                        try:
-                            validate_iiif_file_and_report(manifest)
-                        except Exception as error:
-                            print(f"Error validating {manifest.name}: {error}")
+                    try:
+                        if not validate_iiif_file_and_report(manifest, raise_error=args.error_interrupt):
+                            valid = False
+                    except Exception as error:
+                        valid = False
+                        if args.error_interrupt:
+                            raise
+                        print(f"Error validating {manifest.name}: {error}")
     return 0 if valid else 1
 
 

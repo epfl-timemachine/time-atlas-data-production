@@ -15,20 +15,20 @@ Run these steps **after** all dataset output JSON files have been generated and 
 
 ## Step 1 — Aggregate Observations into Points of Interest
 
-Run `merge_obs.py` from the `rde/pois/` directory. Use the `--filter` argument to restrict processing to the specific dataset.
+Run `merge_obs.py` from the `rde/pois/` directory and select the dataset's output folder.
 
 ```bash
 cd rde/pois
 source ../../data-production-venv/bin/activate
-python merge_obs.py --filter <dataset-slug>
+python merge_obs.py --dataset-dir ../datasets/<dataset-folder> --output-dir ../datasets/<dataset-folder> --only-boolean-candidates
 ```
 
-Replace `<dataset-slug>` with the dataset folder name (e.g., `amsterdam-1647-1652-housing-rent`).
+Replace `<dataset-folder>` with the dataset directory name. Current producers mark eligible observations with boolean `true`. This command preserves resolved PoI identities and normalizes spatial-only observations. For historical producers that used null to request aggregation, check the producer's conventions first.
 
 What this does:
 - Reads all `observations.json` files from dataset folders matching the filter
 - Groups co-located observations (rounded to 5 decimal degrees) into shared Points of Interest
-- Updates `rde/pois/points_of_interest.json` with the aggregated POIs
+- Writes resolved observation links and the aggregated PoIs to the selected dataset folder
 
 **Important:** The script uses relative paths (`../datasets/`) and **must be run from the `rde/pois/` directory**.
 
@@ -55,6 +55,14 @@ Optional flags:
 - `--error_interrupt` — stop on the first validation error (useful for debugging)
 
 **Important:** The script uses relative paths (`../rde/datasets/`) and **must be run from the `validation/` directory**.
+
+After validation, build the unified RDE JSONL package from the repository root with the project environment active.
+
+```bash
+python utils/export_dataset_streams.py rde/datasets/<dataset-folder>
+```
+
+The exporter writes `rde/streams/<dataset-slug>.jsonl` and reports shared references whose entities are absent from the local checkout.
 
 ---
 

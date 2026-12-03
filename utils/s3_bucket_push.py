@@ -70,7 +70,9 @@ def find_json_files(rde_path):
         
         # Find all .json files in current directory
         for file in files:
-            if file.endswith('.json'):
+            if file.endswith('.json') or (
+                file.endswith('.jsonl') and 'iiif' in root_path.relative_to(rde_path).parts
+            ):
                 json_files.append(Path(root) / file)
     
     return json_files
@@ -102,7 +104,7 @@ def upload_to_s3(file_path, s3_client, bucket_name, base_s3_path, rde_path):
             Bucket=bucket_name,
             Key=s3_key,
             Body=file_content,
-            ContentType='application/json'
+            ContentType='application/x-ndjson' if file_path.suffix == '.jsonl' else 'application/json'
         )
         print(f"✓ Uploaded: {relative_path} -> s3://{bucket_name}/{s3_key}")
         return True

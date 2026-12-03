@@ -203,6 +203,7 @@ def main() -> None:
         overwrite=False,
         rde_types=[HistoricalRecord, Observation, Dataset],
     )
+    os.replace("dataset.json", "datasets.json")
     print(f"Saved {len(historical_records)} HRs, {len(observations)} observations, and 1 dataset to current dir")
 
 

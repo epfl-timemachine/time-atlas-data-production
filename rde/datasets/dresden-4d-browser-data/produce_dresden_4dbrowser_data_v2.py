@@ -285,4 +285,5 @@ full_collection.save_rde_to_files(
     overwrite=True,
     rde_types=[HistoricalRecord, Observation, Dataset],
 )
+Path("dataset.json").replace("datasets.json")
 print(f"Saved {len(hrs)} HRs, {len(obs_list)} observations, and 1 dataset to {SCRIPT_DIR}")
