@@ -20,10 +20,12 @@ import pandas as pd
 from tqdm import tqdm
 
 # ── Library path bootstrap ─────────────────────────────────────────────────────
-parent_dir = os.path.abspath('../../../')
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parents[2]
+parent_dir = str(REPO_ROOT)
 if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
-timeatlas_dir = os.path.join(parent_dir, 'time-atlas-python')
+timeatlas_dir = str(REPO_ROOT / 'time-atlas-python')
 if timeatlas_dir not in sys.path:
     sys.path.insert(0, timeatlas_dir)
 
@@ -40,7 +42,10 @@ from timeatlas.DocumentModel import (
 IIIF_BASE_URL = 'https://image-timemachine.epfl.ch/iiif/3'
 
 # ── Configuration ──────────────────────────────────────────────────────────────
-with open('dataproduction_config.json') as f:
+CONFIG_PATH = SCRIPT_DIR / 'dataproduction_config.json'
+SOURCE_PATH = SCRIPT_DIR / 'src' / '1740_Catastici_2025-09-24.geojson'
+
+with CONFIG_PATH.open() as f:
     DATA_CONFIG = json.load(f)
 
 uuid_mgr = UUIDManager(DATA_CONFIG['UUID_NAMESPACE'])
@@ -51,22 +56,16 @@ TR       = RDETimeRange(
     datetime_from_int(DATA_CONFIG['TIMERANGE_MAXIMUM'], match_to_end=True),
 )
 
-CATASTICI_DATA_PATH = Path(os.path.join(parent_dir, 'data-venice/1740_Catastici/'))
-
 # Boolean flag: True = use tif manifests, False = use jpeg manifests (legacy)
 is_man_tif = True
 gpd.options.io_engine = 'pyogrio'
 
 # ── 1. Load and prepare source data ───────────────────────────────────────────
-old_df = pd.read_json(list(CATASTICI_DATA_PATH.rglob('catastici_text_data_*.json'))[-1])
-df = gpd.read_file(list(Path('src').rglob('1740_Catastici_*.geojson'))[-1])
-df = df.drop(columns=['tif_path_img'])
-
-# Patch tif_path_img and path_img from the old json (preserving order-independent uid mapping)
-old_uid_to_tif_path_img = old_df.set_index('uid')['tif_path_img'].to_dict()
-old_uid_to_path_img     = old_df.set_index('uid')['path_img'].to_dict()
-df['tif_path_img'] = df['uid'].map(old_uid_to_tif_path_img)
-df['path_img']     = df['uid'].map(old_uid_to_path_img)
+df = gpd.read_file(SOURCE_PATH)
+if not df['uid'].is_unique:
+    raise ValueError('The pinned 2025 source must contain one unique uid per row')
+if df[['path_img', 'tif_path_img']].isna().all(axis=1).any():
+    raise ValueError('Every 2025 source row must reference either a JPEG/PNG or TIF scan')
 
 # Replace "nan" strings with None (mirrors v1)
 for col in ('quantity_income', 'quality_income', 'id_napo', 'ten_name',
@@ -178,7 +177,7 @@ def tif_filename_to_subparts(tif_filename: str) -> tuple:
 
 
 # ── 3. Build IIIF page table (jpeg version for ToC bootstrap) ─────────────────
-df_wh = pd.read_csv('src/imgs_width_height_format.csv')
+df_wh = pd.read_csv(SCRIPT_DIR / 'src' / 'imgs_width_height_format.csv')
 df_wh['filename'] = df_wh['filename'].apply(
     lambda x: x.replace('434_SanMarco', '434_SMarco') if x is not None and not pd.isna(x) else x
 )
@@ -186,7 +185,7 @@ df_wh['volume_number'], df_wh['volume'], df_wh['parish_number'], df_wh['parish']
     zip(*df_wh['filename'].apply(filename_to_label))
 
 if is_man_tif:
-    all_catasticis = Path('src/tif_img_wh/').rglob('catastici_1740_4*.csv')
+    all_catasticis = (SCRIPT_DIR / 'src' / 'tif_img_wh').rglob('catastici_1740_4*.csv')
 
     def read_csv_and_patch_folder_name(f: Path) -> pd.DataFrame:
         folder_name = str(f).split('_')[-1].replace('.csv', '')
@@ -215,17 +214,17 @@ if is_man_tif:
     )
     missing_matches = {
         '435_Castello/4_SMartin/SMartin_0_1.png':
-            'Catastici-435/4/0565.tif',
+            '/catastici/Catastici-435/4/0565.tif',
         '436_Cannaregio/12_SGiovanniGrisostomo/SGiovanniGrisostomo_0_ni.png':
-            'Catastici-436/11/1519.tif',
+            '/catastici/Catastici-436/11/1519.tif',
         '438_SCroce/10_SSalvadorMurano/SSalvadorMurano_0.png':
-            'Catastici-438/10/1263.tif',
+            '/catastici/Catastici-438/10/1263.tif',
         '438_SCroce/11_SStefanoMurano/SStefanoMurano_0.png':
-            'Catastici-438/11/1279.tif',
+            '/catastici/Catastici-438/11/1279.tif',
         '438_SCroce/12_SMartinMurano/SMartinMurano_0.png':
-            'Catastici-438/12/1491.tif',
+            '/catastici/Catastici-438/12/1491.tif',
         '438_SCroce/13_SDonatoMurano/SDonatoMurano_0.png':
-            'Catastici-438/13/1555.tif',
+            '/catastici/Catastici-438/13/1555.tif',
     }
     path_to_tif_path = {**path_to_tif_path, **missing_matches}
     toc_vals['path_tif'] = toc_vals['filename'].apply(lambda x: path_to_tif_path.get(x, None))
@@ -290,7 +289,7 @@ df_pages = (
 volume_number_to_cote = {
     '434': 'Archivio di Stato di Venezia, Dieci Savi alle Decime di Rialto, Deputazioni Unite, Commisurazione delle imposte, Catastici di Venezia, Catastico di San Marco, b. 434',
     '435': 'Archivio di Stato di Venezia, Dieci Savi alle Decime di Rialto, Deputazioni Unite, Commisurazione delle imposte, Catastici di Venezia, Catastico di Castello, b. 435',
-    '436': 'Archivio di Stato di Venezia, Dieci Savi alle Decime di Rialto, Deputazioni Unite, Commisurazione delle imposte, Catastici di Venezia, Catastico di Castello, b. 436',
+    '436': 'Archivio di Stato di Venezia, Dieci Savi alle Decime di Rialto, Deputazioni Unite, Commisurazione delle imposte, Catastici di Venezia, Catastico di Cannaregio, b. 436',
     '437': 'Archivio di Stato di Venezia, Dieci Savi alle Decime di Rialto, Deputazioni Unite, Commisurazione delle imposte, Catastici di Venezia, Catastico di San Polo, b. 437',
     '438': 'Archivio di Stato di Venezia, Dieci Savi alle Decime di Rialto, Deputazioni Unite, Commisurazione delle imposte, Catastici di Venezia, Catastico di Santa Croce, b. 438',
     '439': 'Archivio di Stato di Venezia, Dieci Savi alle Decime di Rialto, Deputazioni Unite, Commisurazione delle imposte, Catastici di Venezia, Catastico di Dorsoduro, b. 439',
@@ -402,10 +401,27 @@ def catastici_metadata_to_display_string(metadata: dict) -> str:
     return ' | '.join(v for v in vals + [rendi] if v)
 
 
+# Select the TIF source where one exists and fall back to the JPEG/PNG source
+# for the Ghetto, whose scans are not available in the TIF set.
+df['iiif_filename'] = df.apply(
+    lambda row: row['tif_path_img']
+    if row.get('tif_path_img') is not None and not pd.isna(row.get('tif_path_img'))
+    else row.get('path_img'),
+    axis=1,
+)
+missing_canvases = sorted(set(df['iiif_filename']) - set(filename_to_canvas_id))
+if missing_canvases:
+    raise ValueError(
+        f'{len(missing_canvases)} source image paths have no IIIF canvas: '
+        f'{missing_canvases[:10]}'
+    )
+
 # Build hr_uuid → (canvas_id, display_string) mapping for annotation injection
 for hr in tqdm(hrs, desc='IIIF annotations'):
     meta = hr.metadata
-    filename = meta.get('tif_path_img') if is_man_tif else meta.get('path_img')
+    filename = meta.get('tif_path_img') if is_man_tif else None
+    if not filename or pd.isna(filename):
+        filename = meta.get('path_img')
     if not filename or pd.isna(filename):
         continue
     canvas_id = filename_to_canvas_id.get(filename, '')
@@ -426,11 +442,13 @@ for hr in tqdm(hrs, desc='IIIF annotations'):
     page.annotations.append(annotation)
 
 # ── 8. Write IIIF manifests and collection ─────────────────────────────────────
-os.makedirs('iiif/manifests',   exist_ok=True)
-os.makedirs('iiif/collections', exist_ok=True)
+manifests_dir = SCRIPT_DIR / 'iiif' / 'manifests'
+collections_dir = SCRIPT_DIR / 'iiif' / 'collections'
+manifests_dir.mkdir(parents=True, exist_ok=True)
+collections_dir.mkdir(parents=True, exist_ok=True)
 
 for manifest_uid, doc in tqdm(documents.items(), desc='Writing manifests'):
-    with open(f'iiif/manifests/{manifest_uid}.json', 'w', encoding='utf-8') as f:
+    with (manifests_dir / f'{manifest_uid}.json').open('w', encoding='utf-8') as f:
         json.dump(doc.to_iiif(uuid_mgr, IIIF_BASE_URL), f, indent=2, ensure_ascii=False)
 
 coll_label = MultiLingualValue({
@@ -444,18 +462,23 @@ collection = Collection(
     label=coll_label,
     items=list(documents.values()),
 )
-with open(f'iiif/collections/{collection_uid}.json', 'w', encoding='utf-8') as f:
+with (collections_dir / f'{collection_uid}.json').open('w', encoding='utf-8') as f:
     json.dump(collection.to_iiif(IIIF_BASE_URL), f, indent=2, ensure_ascii=False)
 
 # ── 9. Dataset ─────────────────────────────────────────────────────────────────
 labels_order = list(DATA_CONFIG['DATASET_CONFIGURATION']['labels'].keys())
-dataset = Dataset.constructor_from_dataconfiguration_file_and_dataframe(
-    'dataproduction_config.json',
-    df[[col for col in labels_order if col in df.columns]],
-    sources=[collection_uid],
-    ds_id=DS_UUID,
-)
-dataset.version = '1.1'
+previous_cwd = Path.cwd()
+try:
+    os.chdir(SCRIPT_DIR)
+    dataset = Dataset.constructor_from_dataconfiguration_file_and_dataframe(
+        str(CONFIG_PATH),
+        df[[col for col in labels_order if col in df.columns]],
+        sources=[collection_uid],
+        ds_id=DS_UUID,
+    )
+finally:
+    os.chdir(previous_cwd)
+dataset.version = '1.1.1'
 
 # ── 10. Validate and save ──────────────────────────────────────────────────────
 full_collection = RDECollection(hrs + obs_list + [dataset])
@@ -466,5 +489,14 @@ else:
     full_collection.validate_data()
     print('Validation passed.')
 
-full_collection.save_rde_to_files('.', overwrite=False, rde_types=[HistoricalRecord, Observation, Dataset])
-print(f'Saved {len(hrs)} HRs, {len(obs_list)} observations, 1 dataset → current dir')
+full_collection.save_rde_to_files(
+    str(SCRIPT_DIR),
+    overwrite=True,
+    rde_types=[HistoricalRecord, Observation, Dataset],
+    dataset_slug=DS_SLUG,
+)
+dataset_path = SCRIPT_DIR / 'dataset.json'
+datasets_path = SCRIPT_DIR / 'datasets.json'
+if dataset_path.exists():
+    os.replace(dataset_path, datasets_path)
+print(f'Saved {len(hrs)} HRs, {len(obs_list)} observations, 1 dataset → {SCRIPT_DIR}')

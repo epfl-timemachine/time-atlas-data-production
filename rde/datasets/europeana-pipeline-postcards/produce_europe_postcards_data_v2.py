@@ -81,9 +81,12 @@ from timeatlas.TimeAtlas import RDECollection, RDEEnvelopeWriter
 
 IIIF_BASE_URL = "https://image-timemachine.epfl.ch/iiif/3"
 IIIF_OBJECT_PREFIX = "europeana/postcards"
-# Keep each uploadable manifest batch strictly below 100 MB.  The envelope
+# Keep each uploadable manifest batch strictly below 50 MB.  The envelope
 # writer measures UTF-8 bytes and writes one JSON object per JSONL line.
-MAX_MANIFEST_JSONL_BYTES = 100_000_000 - 1
+MAX_MANIFEST_JSONL_BYTES = 50_000_000 - 1
+# Historical-record envelopes use compact JSON so the library can calculate
+# their byte size exactly before writing each independent batch.
+MAX_HISTORICAL_RECORD_FILE_BYTES = 50_000_000 - 1
 SUPPORTED_IMAGE_MEDIA_TYPES = {
     "image/jpeg",
     "image/png",
@@ -1473,7 +1476,7 @@ def build_iiif(
         "manifests/manifests", iter_manifests(), MAX_MANIFEST_JSONL_BYTES
     )
     if any(path.stat().st_size > MAX_MANIFEST_JSONL_BYTES for path in manifest_paths):
-        raise ValueError("IIIF manifest JSONL batch exceeds the 100 MiB limit")
+        raise ValueError("IIIF manifest JSONL batch exceeds the 50 MB limit")
 
     collection_uuid = context.uuid_manager._generate_uuid(
         f"{context.dataset_slug}_collection"
@@ -1503,7 +1506,6 @@ def _promote_staging(staging_dir: Path) -> None:
     """Transactionally replace only this dataset's generated artifacts."""
 
     generated_names = [
-        "historical_records.json",
         "observations.json",
         "datasets.json",
         "points_of_interest.json",
@@ -1514,16 +1516,23 @@ def _promote_staging(staging_dir: Path) -> None:
     moved_old: list[str] = []
     moved_new: list[str] = []
     try:
-        for name in generated_names:
-            target = BASE_DIR / name
+        old_paths = [
+            *sorted(BASE_DIR.glob("historical_records*.json")),
+            *(BASE_DIR / name for name in generated_names),
+        ]
+        for target in old_paths:
             if target.exists():
-                target.replace(backup_dir / name)
-                moved_old.append(name)
-        for name in generated_names:
-            staged = staging_dir / name
+                target.replace(backup_dir / target.name)
+                moved_old.append(target.name)
+
+        staged_paths = [
+            *sorted(staging_dir.glob("historical_records*.json")),
+            *(staging_dir / name for name in generated_names),
+        ]
+        for staged in staged_paths:
             if staged.exists():
-                staged.replace(BASE_DIR / name)
-                moved_new.append(name)
+                staged.replace(BASE_DIR / staged.name)
+                moved_new.append(staged.name)
     except Exception:
         failed_dir = BASE_DIR / f".generation-failed-{uuid.uuid4()}"
         failed_dir.mkdir()
@@ -1558,14 +1567,22 @@ def generate_dataset(
         writer = RDEEnvelopeWriter(staging_dir, overwrite=True, indent=1)
         related_dataset_slugs = [context.dataset_slug]
 
-        writer.write_stream(
+        historical_record_paths = RDEEnvelopeWriter(
+            staging_dir, overwrite=True, indent=None
+        ).write_batches_by_size(
             "historical_records",
             iter_historical_records(parser, context),
             "europeana_postcards_hrs",
             RDEType.HR.value,
+            MAX_HISTORICAL_RECORD_FILE_BYTES,
             creation_time=creation_time,
             related_dataset_slugs=related_dataset_slugs,
         )
+        if any(
+            path.stat().st_size > MAX_HISTORICAL_RECORD_FILE_BYTES
+            for path in historical_record_paths
+        ):
+            raise ValueError("Historical-record batch exceeds the 50 MB limit")
         writer.write_stream(
             "observations",
             iter_observations(parser, context),
@@ -1666,11 +1683,12 @@ def validate_generated_rdes() -> None:
 
     required = [
         BASE_DIR / "datasets.json",
-        BASE_DIR / "historical_records.json",
         BASE_DIR / "observations.json",
         BASE_DIR / "points_of_interest.json",
     ]
     missing = [path for path in required if not path.exists()]
+    if not any(BASE_DIR.glob("historical_records*.json")):
+        missing.append(BASE_DIR / "historical_records_*.json")
     if missing:
         raise FileNotFoundError(
             "Strict validation requires post-production aggregation; missing "
