@@ -17,7 +17,8 @@ with open('dataproduction_config.json') as f:
 parent_dir = os.path.abspath('../../../')
 if parent_dir not in sys.path: sys.path.insert(0, parent_dir)
 from utils.data_modeling import *
-from timeatlas.RDEModel import RDEType
+from timeatlas.RDEModel import RDEType, UUIDManager
+from src.sommarioni_manifests import write_manifests
 
 DATA_SRC_PATH = Path(join(parent_dir, 'data-venice/1808_Sommarioni/'))
 
@@ -34,74 +35,6 @@ venice_area_uuids = [get_single_object_uuid(p) for p in DATA_CONFIG['AREA_LOCS']
 DS_OBJ = (DS_UUID, DS_SLUG)
 TR_OBJ = (datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MINIMUM']), datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MAXIMUM'], match_to_end=True))
 DATA_FOLDER = ''
-
-# Source Entities Production:
-#1. manifest for the registry
-from utils import iiif
-
-collection = {}
-df_imgs = pd.read_csv('src/imgs_width_height_format.csv')
-df_imgs['volume'], df_imgs['page'] = zip(*df_imgs['filename'].str.split('/'))
-df_imgs['label'] = df_imgs['filename'].str.replace('.jpg', '')
-df_imgs = df_imgs.reset_index() # to derive a canvas_idx value for page generation.
-
-df_imgs['page_obj'] = None
-df_imgs['manifest_uid'] = None
-for vol, sdf in df_imgs.groupby('volume'):
-    manifest_uid = str(uuid.uuid5(VTM_UUID5_NS, f'manifest_{DS_SLUG}_{vol}'))
-    registry_label = {
-                        "en": [f'Archivio di Stato di Venezia, Catasti, Censo Stabile, Sommarioni, {vol}'],
-                        "fr": [f'Archivio di Stato di Venezia, Catasti, Censo Stabile, Sommarioni, {vol}'],
-                        "it": [f'Archivio di Stato di Venezia, Catasti, Censo Stabile, Sommarioni, {vol}']
-                    }
-    for _, x in sdf.iterrows():
-        df_imgs.at[x['index'], 'page_obj'] = iiif.generate_page_object(VTM_UUID5_NS, DS_SLUG, x['index'], manifest_uid, \
-                                                                    x['label'], 'venice/sommarioni/registry/'+x['filename'],\
-                                                                    x['media_type'], x['width'], x['height'], 'it')
-        df_imgs.at[x['index'], 'manifest_uid'] = manifest_uid
-    
-    collection[manifest_uid] = (registry_label, df_imgs[df_imgs['manifest_uid'] == manifest_uid]['page_obj'].tolist()[0])
-                      
-# as grouping were done on the volume, no longer necessary in the splitted version of the manifest. 
-# range_id_pref = f'{manifest_uid}/range'
-# groups = df_imgs[['volume', 'canvas_id']].groupby(['volume']).agg(list)
-# structures = iiif.ordered_dict_to_iiif_toc_structure(iiif.multiindex_to_nested_dict(groups), "it", "Sommarioni", range_id_pref)
-df_imgs['canvas_id'] = df_imgs['page_obj'].apply(lambda x: x['id'])
-
-#2. manifest for the map 
-# REMOVED BY REQUEST OF ISABELLA
-# df_maps = pd.read_csv('src/maps_width_height_format.csv')
-# df_maps['label'] = df_maps['filename'].str.replace('.jpg', '')
-# df_maps = df_maps.reset_index() # to derive a canvas_idx value for page generation.
-
-# map_manifest_uid = str(uuid.uuid5(VTM_UUID5_NS, f'manifest_{MAP_SLUG}'))
-# map_label = {"en": ['Napoleonic\'s cadaster map of 1808'],
-#             "fr": ['Carte du cadastre napoléonien de 1808'],
-#             "it": ['Mappa del catastro napoleonico del 1808']
-#             }
-# df_maps['page_obj'] = df_maps.apply(lambda x:\
-#                                     iiif.generate_page_object(VTM_UUID5_NS, MAP_SLUG, x['index'], map_manifest_uid, \
-#                                                             x['label'], 'venice/sommarioni/cadastral_maps/'+x['filename'],\
-#                                                             x['media_type'], x['width'], x['height'], 'it'), axis=1)
-
-
-# collection[map_manifest_uid] = (map_label, df_maps['page_obj'].tolist()[0])
-
-# df_maps['canvas_id'] = df_maps['page_obj'].apply(lambda x: x['id'])
-
-
-# with open(f'iiif/manifests/{map_manifest_uid}.json', 'w+', encoding='utf-8') as f:
-#     json.dump(iiif.generate_manifest_object(VTM_UUID5_NS, map_manifest_uid, map_label, 'en', df_maps['page_obj'].tolist()), f, indent=2, ensure_ascii=False)
-
-create_iiif_directory_if_not_exists()
-#3. the collection of manifests
-collection_manifest_uid = str(uuid.uuid5(VTM_UUID5_NS, f'collection_{DS_SLUG}'))
-collection_label = {"en": ['Archivio di Stato di Venezia, Catasti, Censo Stabile, Sommarioni'],
-                  "fr": ['Archivio di Stato di Venezia, Catasti, Censo Stabile, Sommarioni'],
-                    "it": ['Archivio di Stato di Venezia, Catasti, Censo Stabile, Sommarioni']
-                    }
-with open(f'iiif/collections/{collection_manifest_uid}.json', 'w+', encoding='utf-8') as f:
-    json.dump(iiif.generate_collection_manifest(collection_manifest_uid, collection_label, collection), f, indent=2, ensure_ascii=False)
 
 # Geometry RDE production
 geometries_fp = get_filepath_like(os.path.join(DATA_SRC_PATH, "venice_1808_landregister_geometries_internal_version"), 'geojson')#sorted(list(DATA_SRC_PATH.rglob('sommarioni_geometries_*.geojson')))[-1]
@@ -164,15 +97,11 @@ tpe = 'parcel ownership'
 obs_df['has_geometry'] = df[~df.duplicated('obs_uuid',keep='first')].set_index('obs_uuid')['has_geometries']
 obs_from_row = lambda v: produce_obs_obj(v.obs_uuid, TR_OBJ, DS_UUID, v.hr_uuid[0], tpe, v.coordinate, [r for r in v.has_geometry])
 obs = [obs_from_row(v) for _, v in obs_df.reset_index().iterrows()]
-gdf_obs = gpd.GeoDataFrame(obs)
-gdf_obs = gdf_obs.set_index('id').set_crs('EPSG:4326')
-# when the geodataframe is serialized, the label of the geometry column is lost (default to geometry), doing it here makes it explicit and make the save_data_file_if_different work.
-gdf_obs = gdf_obs.rename(columns={'coordinate': 'geometry'})
-gdf_obs = gdf_obs.set_geometry('geometry')
-QA_check_uuid_are_unique(gdf_obs.reset_index())
+obs_rows = pd.DataFrame(obs)
+QA_check_uuid_are_unique(obs_rows)
 obs_shorthand = 'sommarioni_obs'
-save_data_file_if_different(DATA_FOLDER, 'observations', gdf_obs, obs_shorthand, RDEType.OBS.value)
-QA_check_unique_uuid_in_uuid_array(gdf_obs.reset_index(), 'has_geometries')
+save_data_file_if_different(DATA_FOLDER, 'observations', obs, obs_shorthand, RDEType.OBS.value)
+QA_check_unique_uuid_in_uuid_array(obs_rows, 'has_geometries')
 
 #HR RDE Production
 exclude_hr_labels = {
@@ -225,35 +154,11 @@ df_of_hr = pd.DataFrame(data = recs)
 QA_check_uuid_are_unique(df_of_hr)
 QA_check_unique_uuid_in_uuid_array(df_of_hr, 'has_observations')
 
-# Generating the manifest for the textual data
-# (now that all HR uuid were generated)
-
-df_of_hr['page'] = df_of_hr['metadata'].apply(lambda v: v['page_number'])
-# only for reordering purpose. (note that parcel number should likely be casted to int, the ordering is not perfect)
-df_of_hr['parcel_number'] = df_of_hr['metadata'].apply(lambda v: v['parcel_number'])
-df_of_hr['sub_parcel_number'] = df_of_hr['metadata'].apply(lambda v: v['sub_parcel_number'])
-page_to_canvas = df_imgs[['label', 'canvas_id']].set_index('label').to_dict()['canvas_id']
-# preparing the data to insert in the canvas of the manifest.
-df_iiif_links = df_of_hr[df_of_hr['page'].notnull()].copy().sort_values(by=['parcel_number', 'sub_parcel_number'])
-
-def sommarioni_metadata_object_to_string_representation(metadata: dict) -> str:
-    quick_check = lambda x: x if type(x) is str and x.lower() != 'nan' and len(x) > 0 else ''
-    vals = [quick_check(metadata.get(v, '')) for v in ['parcel_number', 'sub_parcel_number', 'owner', 'qualities']]
-    return ' | '.join([v for v in vals if len(v) > 0])
-
-df_iiif_links['iiif_display_string'] = df_iiif_links['metadata'].apply(sommarioni_metadata_object_to_string_representation)
-df_iiif_links['iiif_metadata_obj'] = df_iiif_links.apply(lambda x: (x['id'], x['iiif_display_string']), axis=1)
-# applying the page to canvas mapping.
-df_iiif_links['canvas_id'] = df_iiif_links['page'].apply(lambda v: page_to_canvas.get(v, None))
-# # the hr_uuid is missing. 
-iiif_links = df_iiif_links[['canvas_id', 'iiif_metadata_obj']].groupby('canvas_id', sort=False).agg(list).reset_index().set_index('canvas_id')['iiif_metadata_obj'].to_dict()
-df_imgs['page_obj'] = df_imgs['page_obj'].apply(lambda x: dict(x, metadata = iiif_links.get(x['id'], '')))
-
-for manifest_uid, sub_df in df_imgs.groupby('manifest_uid'):
-    curr_label = collection[manifest_uid][0]
-    with open(f'iiif/manifests/{manifest_uid}.json', 'w+', encoding='utf-8') as f:
-        json.dump(iiif.generate_manifest_object(VTM_UUID5_NS, manifest_uid, curr_label, 'en', sub_df['page_obj'].tolist()), f, indent=2, ensure_ascii=False)
-
+# Source regions are keyed by the unique_id of the transcription.
+collection_manifest_uid, annotated_page_count = write_manifests(
+    Path.cwd(), UUIDManager(VTM_UUID5_NS), DS_SLUG,
+    ((record['id'], record['metadata']) for record in recs),
+)
 
 # Dataset RDE Production
 CONF = DATA_CONFIG['DATASET_CONFIGURATION']
@@ -276,7 +181,7 @@ ds = produce_dataset_obj(
     CONF['name'],
     [collection_manifest_uid],
     TR_OBJ,
-    len(df_iiif_links['canvas_id'].unique()),
+    annotated_page_count,
     ds_conf,
     md,
     venice_area_uuids

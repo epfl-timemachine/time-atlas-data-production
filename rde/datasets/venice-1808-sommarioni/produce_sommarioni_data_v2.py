@@ -6,11 +6,11 @@ directly, without procedural wrappers from utils/data_modeling or utils/iiif.
 
 UUID seeds for Geometry / HR / Observation replicate the CSV-serialisation
 strategy of the legacy script so all RDE object UUIDs are byte-for-byte
-identical between the two versions.  IIIF document UUIDs (canvas, annotation,
-manifest) may differ; their structure and ordering are consistent.
+identical between the two versions. Both producers use the same IIIF manifests.
 """
 
 import io, json, os, sys
+import argparse
 import numpy as np
 import pandas as pd
 import geopandas as gpd
@@ -26,13 +26,11 @@ if timeatlas_dir not in sys.path:
 
 from timeatlas.RDEModel import (
     UUIDManager, RDETimeRange,
-    HistoricalRecord, Observation, Geometry, Dataset, MultiLingualValue,
+    HistoricalRecord, Observation, Geometry, Dataset,
 )
 from timeatlas.production import datetime_from_int, find_layer_uuid, find_latest_file, csv_seed
 from timeatlas.TimeAtlas import RDECollection
-from timeatlas.DocumentModel import Page, Annotation, Document, Collection
-
-IIIF_BASE_URL = 'https://image-timemachine.epfl.ch/iiif/3'
+from src.sommarioni_manifests import write_manifests
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 with open('dataproduction_config.json') as f:
@@ -40,6 +38,15 @@ with open('dataproduction_config.json') as f:
 
 uuid_mgr = UUIDManager(DATA_CONFIG['UUID_NAMESPACE'])
 DS_SLUG  = DATA_CONFIG['DATASET_CONFIGURATION']['slug']
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--iiif-only', action='store_true',
+                    help='Rebuild the book images and manifests using the existing historical records.')
+if parser.parse_args().iiif_only:
+    records = json.loads(Path('historical_records.json').read_bytes())['rde_objects']
+    collection, _ = write_manifests(Path.cwd(), uuid_mgr, DS_SLUG,
+                                    ((row['id'], row['metadata']) for row in records))
+    print(f'Wrote IIIF collection {collection}.')
+    sys.exit(0)
 DS_UUID  = uuid_mgr._generate_uuid(DS_SLUG)
 TR       = RDETimeRange(
     datetime_from_int(DATA_CONFIG['TIMERANGE_MINIMUM']),
@@ -51,42 +58,6 @@ MAP_FOLDER    = '../../maps/venice-1808-sommarioni/'
 cadaster_layer_uuid = find_layer_uuid(
     find_latest_file(MAP_FOLDER + 'layers', 'json'), 'cadaster'
 )
-
-def _iiif_display(md: dict) -> str:
-    chk  = lambda x: x if isinstance(x, str) and x.lower() != 'nan' and x else ''
-    vals = [chk(md.get(k, '')) for k in ('parcel_number', 'sub_parcel_number', 'owner', 'qualities')]
-    return ' | '.join(v for v in vals if v)
-
-
-# ── 1. IIIF – build Page objects per registry volume ──────────────────────────
-df_imgs = pd.read_csv('src/imgs_width_height_format.csv')
-df_imgs['volume'] = df_imgs['filename'].str.split('/').str[0]
-df_imgs['label']  = df_imgs['filename'].str.replace('.jpg', '', regex=False)
-df_imgs = df_imgs.reset_index()          # stable 'index' column for range_idx
-
-documents: dict[str, Document] = {}   # manifest_uid → Document
-canvas_id_by_label: dict[str, str] = {}  # label → page.id
-
-for vol, sdf in df_imgs.groupby('volume'):
-    manifest_uid = uuid_mgr._generate_uuid(f'manifest_{DS_SLUG}_{vol}')
-    vol_label    = MultiLingualValue({lang: [f'Archivio di Stato di Venezia, Catasti, Censo Stabile, Sommarioni, {vol}']
-                                      for lang in ('en', 'fr', 'it')})
-    pages = []
-    for _, row in sdf.iterrows():
-        page = Page(
-            id=uuid_mgr._generate_uuid(f'{DS_SLUG}_{manifest_uid}_{row["index"]}'),
-            label=MultiLingualValue({'it': [row['label']]}),
-            format=row['media_type'],
-            range_idx=int(row['index']),
-            height=int(row['height']),
-            width=int(row['width']),
-            object_ref='venice/sommarioni/registry/' + row['filename'],
-        )
-        pages.append(page)
-        canvas_id_by_label[row['label']] = page.id
-    documents[manifest_uid] = Document(id=manifest_uid, label=vol_label, items=pages)
-
-page_by_id = {p.id: p for doc in documents.values() for p in doc.items}
 
 # ── 2. Geometries ──────────────────────────────────────────────────────────────
 geom_fp = find_latest_file(
@@ -157,7 +128,6 @@ def _observation_uuid_from_row(row: pd.Series) -> str:
 
 
 dfs['obs_uuid'] = dfs.apply(_observation_uuid_from_row, axis=1)
-hr_uuid_by_unique_id: dict[int, str] = dfs.set_index('unique_id')['hr_uuid'].to_dict()
 
 hrs = HistoricalRecord.historical_records_from_df(
     dfs,
@@ -175,49 +145,10 @@ obs_list = Observation.observations_from_df(
     has_geometries_col='has_geometries',
 )
 
-# ── 4. IIIF – attach Annotation objects to pages ──────────────────────────────
-hr_with_page = (
-    dfs[dfs['page_number'].notnull()]
-    .copy()
-    .sort_values(['parcel_number', 'sub_parcel_number'])
+# ── 4. Register and map IIIF annotations in manuscript order ───────────────────
+collection_uid, _ = write_manifests(
+    Path.cwd(), uuid_mgr, DS_SLUG, ((hr.id, hr.metadata) for hr in hrs)
 )
-hr_with_page['hr_uuid']   = hr_with_page['unique_id'].map(hr_uuid_by_unique_id)
-hr_with_page['canvas_id'] = hr_with_page['page_number'].map(canvas_id_by_label)
-hr_with_page['display']   = hr_with_page[hr_metadata_cols].apply(
-    lambda r: _iiif_display(dict(r)), axis=1
-)
-
-for canvas_id, grp in hr_with_page.groupby('canvas_id', sort=False):
-    page = page_by_id.get(canvas_id)
-    if page is None:
-        continue
-    page.annotations = [
-        Annotation(
-            id=uuid_mgr._generate_uuid(f'annotation_{canvas_id}_{row["hr_uuid"]}'),
-            lang='it' if row['display'] else None,
-            value=row['display'] or None,
-            hr_id=row['hr_uuid'],
-        )
-        for _, row in grp.iterrows()
-    ]
-
-# ── 5. Write IIIF manifests and collection ─────────────────────────────────────
-os.makedirs('iiif/manifests',   exist_ok=True)
-os.makedirs('iiif/collections', exist_ok=True)
-
-for manifest_uid, doc in documents.items():
-    with open(f'iiif/manifests/{manifest_uid}.json', 'w', encoding='utf-8') as f:
-        json.dump(doc.to_iiif(uuid_mgr, IIIF_BASE_URL), f, indent=2, ensure_ascii=False)
-
-collection_uid = uuid_mgr._generate_uuid(f'collection_{DS_SLUG}')
-collection = Collection(
-    id=collection_uid,
-    label=MultiLingualValue({lang: ['Archivio di Stato di Venezia, Catasti, Censo Stabile, Sommarioni']
-                              for lang in ('en', 'fr', 'it')}),
-    items=list(documents.values()),
-)
-with open(f'iiif/collections/{collection_uid}.json', 'w', encoding='utf-8') as f:
-    json.dump(collection.to_iiif(IIIF_BASE_URL), f, indent=2, ensure_ascii=False)
 
 # ── 6. Dataset ─────────────────────────────────────────────────────────────────
 dataset = Dataset.constructor_from_dataconfiguration_file_and_dataframe(
