@@ -14,6 +14,10 @@ parent_dir = os.path.abspath('../../../')
 if parent_dir not in sys.path: sys.path.insert(0, parent_dir)
 from utils.data_modeling import *
 from timeatlas.RDEModel import RDEType
+from pathlib import Path
+from timeatlas.RDEModel import UUIDManager
+from timeatlas.production import get_area_uuids
+from src.board_annotations import MANIFEST_ID, write_annotations
 
 gpd.options.io_engine = "pyogrio"
 
@@ -30,7 +34,7 @@ DS_OBJ = (DS_UUID, DS_SLUG)
 DATA_FOLDER = ''
 TR_OBJ = (datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MINIMUM']), datetime_obj_from_int_time(DATA_CONFIG['TIMERANGE_MAXIMUM'], match_to_end=True))
 
-venice_area_uuids = get_area_uuids_from_slugs('../../areas/data', DATA_CONFIG['AREA_SLUGS'])
+venice_area_uuids = get_area_uuids(DATA_CONFIG['AREA_LOCS'])
 MAP_FOLDER = '../../maps/venice-1808-sommarioni/'
 sn_layer_uuid = get_layer_uuid(get_filepath_like(MAP_FOLDER+'layers', 'json'), 'street')
 
@@ -51,10 +55,11 @@ tqdm.pandas(desc="Generating uuid from geometry")
 gdf['uuid'] = gdf.apply(lambda r: make_uuid_from_row_selection(VTM_SN_UUID5_NS, r, ['geometry']), axis=1)
 gdf['rde_type'] = "geometry"
 gdf['layer_uuid'] = sn_layer_uuid
+board_lines = gdf.to_crs(3004).geometry.tolist()
 gdf = gdf.set_geometry('geometry').to_crs('EPSG:4326')
 QA_check_uuid_are_unique(gdf)
 # "NAME" was removed for consistency with the other datasets.
-save_data_file_if_different(MAP_FOLDER, 'geometries_street_network', gdf[['uuid', 'geometry', 'start_time', 'end_time', 'layer_uuid', 'rde_type']], '1808_street_network_geometries', RDEType.GEOM.value)
+save_data_file_if_different(MAP_FOLDER, 'geometry_street_network', gdf[['uuid', 'geometry', 'start_time', 'end_time', 'layer_uuid', 'rde_type']], '1808_street_network_geometries', RDEType.GEOM.value)
 gdf['coordinate'] = gdf['geometry'].apply(lambda v: v.centroid)
 tqdm.pandas(desc="Generating obs uuid")
 gdf['obs_uuid'] = gdf.apply(lambda r: make_uuid_from_row_selection(VTM_SN_UUID5_NS, r, ['coordinate']), axis=1)
@@ -80,11 +85,12 @@ save_data_file_if_different(DATA_FOLDER, 'historical_records',  recs, f'1808_str
 tpe = "street toponym"
 gpd.options.io_engine = "pyogrio"
 
-gdf_obs = gpd.GeoDataFrame([produce_obs_obj(v.obs_uuid, TR_OBJ, DS_UUID, v.hr_uuid,tpe, v.coordinate,  [v.uuid]) for _, v in gdf.iterrows()])
-gdf_obs = gdf_obs.set_index('id').set_crs('EPSG:4326')
-QA_check_uuid_are_unique(gdf_obs.reset_index())
-QA_check_unique_uuid_in_uuid_array(gdf_obs, 'has_geometries')
-save_data_file_if_different(DATA_FOLDER, 'observations', gdf_obs, f'1808_street_network_obs', RDEType.OBS.value)
+observations = [produce_obs_obj(v.obs_uuid, TR_OBJ, DS_UUID, v.hr_uuid, tpe, v.coordinate, [v.uuid])
+                for _, v in gdf.iterrows()]
+df_obs = pd.DataFrame(observations)
+QA_check_uuid_are_unique(df_obs)
+QA_check_unique_uuid_in_uuid_array(df_obs, 'has_geometries')
+save_data_file_if_different(DATA_FOLDER, 'observations', observations, '1808_street_network_obs', RDEType.OBS.value)
 
 # Dataset Object Production
 CONF = DATA_CONFIG['DATASET_CONFIGURATION']
@@ -101,9 +107,9 @@ ds_conf, md = produce_configuration_file_from_metadata_df(
 ds = produce_dataset_obj(
     DS_UUID,
     DS_SLUG,
-    '1.0',
+    '1.1.0',
     CONF['name'],
-    [],
+    [MANIFEST_ID],
     TR_OBJ,
     0,
     ds_conf,
@@ -111,3 +117,6 @@ ds = produce_dataset_obj(
     venice_area_uuids
 )
 save_data_file_if_different(DATA_FOLDER, 'datasets', [ds], f'1808_street_network_dataset', RDEType.DATASET.value, is_dataset_obj=True)
+write_annotations(Path.cwd(), UUIDManager(DATA_CONFIG['UUID_NAMESPACE']), (
+    (hr['id'], hr['metadata'].get('NAME'), line) for hr, line in zip(recs, board_lines, strict=True)
+))

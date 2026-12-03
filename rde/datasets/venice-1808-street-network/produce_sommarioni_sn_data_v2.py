@@ -41,7 +41,8 @@ from timeatlas.production import (
     normalize_to_epsg4326,
     clean_metadata,
 )
-from timeatlas.TimeAtlas import RDECollection
+from timeatlas.TimeAtlas import RDECollection, RDEEnvelopeWriter
+from src.board_annotations import MANIFEST_ID, write_annotations
 
 gpd.options.io_engine = "pyogrio"
 
@@ -79,6 +80,7 @@ gdf = gdf.drop(columns=['lenght', 'id']).reset_index()
 # Geometry UUIDs must be seeded from the ORIGINAL CRS (before reprojection),
 # matching the order of operations in the legacy script.
 orig_geoms = gdf.geometry.tolist()
+board_lines = gdf.to_crs(3004).geometry.tolist()
 gdf = normalize_to_epsg4326(gdf.set_geometry('geometry'))
 
 geometries, hrs, obs_list = [], [], []
@@ -114,8 +116,10 @@ CONF = DATA_CONFIG['DATASET_CONFIGURATION']
 dataset = Dataset.constructor_from_dataconfiguration_file_and_dataframe(
     'dataproduction_config.json',
     gdf,
+    sources=[MANIFEST_ID],
     ds_id = DS_UUID
 )
+dataset.version = '1.1.0'
 
 # ── Validate and save ──────────────────────────────────────────────────────────
 # Combine all entities in one collection to validate cross-references
@@ -124,11 +128,19 @@ full_collection.validate_data()
 print("Validation passed.")
 
 # Geometry collection → MAP_FOLDER
-full_collection.save_rde_to_files(MAP_FOLDER, overwrite=False, rde_types=[Geometry])
+# The parcel producer owns geometries.json in this same map folder.
+RDEEnvelopeWriter(MAP_FOLDER, overwrite=False).write(
+    'geometry_street_network.json', geometries, '1808_street_network_geometries', 'geometry',
+    skip_if_unchanged=True,
+)
 print(f"Saved {len(geometries)} geometry objects to {MAP_FOLDER}")
 
 # HR + Obs + Dataset → DATA_FOLDER (current dir)
 full_collection.save_rde_to_files(DATA_FOLDER or '.', overwrite=False, rde_types=[HistoricalRecord, Observation, Dataset])
+Path("dataset.json").replace("datasets.json")
+write_annotations(Path.cwd(), uuid_mgr, (
+    (hr.id, hr.metadata.get('NAME'), line) for hr, line in zip(hrs, board_lines, strict=True)
+))
 print(
     f"Saved {len(hrs)} HRs, {len(obs_list)} observations, "
     f"and 1 dataset object to {DATA_FOLDER or 'root directory'}"
