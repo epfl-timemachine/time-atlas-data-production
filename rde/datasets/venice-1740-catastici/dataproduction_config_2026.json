@@ -1,0 +1,127 @@
+{
+  "UUID_NAMESPACE": "https://timemachine.epfl.ch/venice/1740_catastici",
+  "TIMERANGE_MINIMUM": 17400101,
+  "TIMERANGE_MAXIMUM": 17401231,
+  "AREA_LOCS": [
+    "../../areas/data/city-venice-area.json",
+    "../../areas/data/country-italy-area.json"
+  ],
+  "DATASET_CONFIGURATION": {
+    "slug": "venice-1740-catastici",
+    "name": {
+      "en": ["1740 - Census Data"],
+      "fr": ["1740 - Données du recensement"],
+      "it": ["1740 - Dati del censimento"]
+    },
+    "description": {
+      "en": ["Manual transcription of the 1740 Venetian Catastici, including owners, tenants, rents, property functions, historical place names, and geolocated observations."],
+      "fr": ["Transcription manuelle des Catastici vénitiens de 1740 comprenant les propriétaires, locataires, loyers, fonctions des biens, toponymes historiques et observations géolocalisées."],
+      "it": ["Trascrizione manuale dei Catastici veneziani del 1740, comprendente proprietari, inquilini, rendite, funzioni degli immobili, toponimi storici e osservazioni geolocalizzate."]
+    },
+    "paradata": {
+      "en": ["Registry entries were transcribed manually and subsequently cleaned, standardized, and geolocated through historical and archival research. IIIF page links are resolved by stable source UID, documented legacy aliases, or parish page boundaries."],
+      "fr": ["Les entrées du registre ont été transcrites manuellement, puis nettoyées, normalisées et géolocalisées par une recherche historique et archivistique. Les liens vers les pages IIIF sont résolus par UID source stable, alias historiques documentés ou limites de pages paroissiales."],
+      "it": ["Le voci del registro sono state trascritte manualmente e successivamente pulite, standardizzate e geolocalizzate mediante ricerca storica e archivistica. I collegamenti alle pagine IIIF sono risolti tramite UID sorgente stabile, alias storici documentati o limiti delle pagine parrocchiali."]
+    },
+    "dataset_metadata_config": {
+      "archival_reference": {
+        "type": "STRING",
+        "display_label": {
+          "en": ["Archival reference"],
+          "fr": ["Cote d'archive"],
+          "it": ["Riferimento archivistico"]
+        },
+        "value": {
+          "en": ["Archivio di Stato di Venezia, Dieci Savi alle Decime di Rialto, Deputazioni Unite, Commisurazione delle imposte, Catastici di Venezia"],
+          "fr": ["Archivio di Stato di Venezia, Dieci Savi alle Decime di Rialto, Deputazioni Unite, Commisurazione delle imposte, Catastici di Venezia"],
+          "it": ["Archivio di Stato di Venezia, Dieci Savi alle Decime di Rialto, Deputazioni Unite, Commisurazione delle imposte, Catastici di Venezia"]
+        }
+      },
+      "source_release": {
+        "type": "STRING",
+        "display_label": {
+          "en": ["Source release"],
+          "fr": ["Version de la source"],
+          "it": ["Versione della fonte"]
+        },
+        "value": {
+          "en": ["1740_Catastici_2026-05-12_crs84.geojson"],
+          "fr": ["1740_Catastici_2026-05-12_crs84.geojson"],
+          "it": ["1740_Catastici_2026-05-12_crs84.geojson"]
+        }
+      }
+    },
+    "indexed": [
+      "source_uid", "owner_name", "PP_Owner_FirstName", "PP_Owner_LastName",
+      "PP_Owner_Title", "ten_name", "function", "parish_std", "place", "sestiere"
+    ],
+    "short_display": ["owner_name", "ten_name", "place", "function"],
+    "hidden": ["source_uid", "path_img", "tif_path_img"],
+    "automatic_fields": ["source_uid", "path_img", "tif_path_img", "bibliographic_reference"],
+    "manual_fields": [
+      "owner_name", "ten_name", "place", "function", "an_rendi",
+      "quantity_income", "quality_income"
+    ],
+    "semi_automatic_fields": [
+      "author", "owner_code", "owner_count", "PP_OwnerCode", "id_napo",
+      "parish_std", "sestiere", "PP_Function_TOP", "PP_Function_MID",
+      "PP_Function_PROPERTY", "PP_Function_GEOMETRY", "PP_Bottega_STD",
+      "PP_Bottega_COUNT", "PP_Bottega_TRAD", "PP_Bottega_METACATEGORY",
+      "PP_Owner_Title", "PP_Owner_Entity", "PP_Owner_FirstName",
+      "PP_Owner_LastName", "PP_Owner_Mestiere", "PP_Owner_Title_Categories",
+      "INDEX_Owner_Symbols", "INDEX_Function_Symbols", "INDEX_Owner_Index1",
+      "INDEX_Owner_Index2"
+    ],
+    "ai_fields": [],
+    "main_label": "${owner_name}",
+    "sub_label": "${place}",
+    "tagged_fields": {
+      "owner_name": "PEOPLE",
+      "PP_Owner_FirstName": "PEOPLE",
+      "PP_Owner_LastName": "PEOPLE",
+      "ten_name": "PEOPLE",
+      "place": "PLACE",
+      "sestiere": "PLACE",
+      "parish_std": "PLACE",
+      "function": "LAND_USE"
+    },
+    "labels": {
+      "source_uid": {"en": ["Source identifier"], "fr": ["Identifiant source"], "it": ["Identificatore della fonte"]},
+      "owner_name": {"en": ["Owner's name"], "fr": ["Nom du propriétaire"], "it": ["Nome del proprietario"]},
+      "ten_name": {"en": ["Tenant's name"], "fr": ["Nom du locataire"], "it": ["Nome dell'inquilino"]},
+      "place": {"en": ["Place"], "fr": ["Lieu"], "it": ["Luogo"]},
+      "function": {"en": ["Function"], "fr": ["Fonction"], "it": ["Funzione"]},
+      "an_rendi": {"en": ["Rent paid"], "fr": ["Loyer payé"], "it": ["Affitto pagato"]},
+      "quantity_income": {"en": ["Quantity of rent paid in goods"], "fr": ["Quantité du loyer en nature"], "it": ["Quantità dell'affitto in natura"]},
+      "quality_income": {"en": ["Type of rent paid in goods"], "fr": ["Type de loyer en nature"], "it": ["Tipo di affitto in natura"]},
+      "parish_std": {"en": ["Parish"], "fr": ["Paroisse"], "it": ["Parrocchia"]},
+      "sestiere": {"en": ["District"], "fr": ["Sestiere"], "it": ["Sestiere"]},
+      "id_napo": {"en": ["1808 Napoleonic parcel number"], "fr": ["Numéro de parcelle napoléonienne de 1808"], "it": ["Numero di particella napoleonica del 1808"]},
+      "author": {"en": ["Transcription author"], "fr": ["Auteur de la transcription"], "it": ["Autore della trascrizione"]},
+      "owner_code": {"en": ["Owner code"]},
+      "owner_count": {"en": ["Owner count"]},
+      "PP_OwnerCode": {"en": ["Standardized owner code"]},
+      "PP_Owner_FirstName": {"en": ["Owner's first name"], "fr": ["Prénom du propriétaire"], "it": ["Nome del proprietario"]},
+      "PP_Owner_LastName": {"en": ["Owner's last name"], "fr": ["Nom de famille du propriétaire"], "it": ["Cognome del proprietario"]},
+      "PP_Owner_Title": {"en": ["Owner's title"], "fr": ["Titre du propriétaire"], "it": ["Titolo del proprietario"]},
+      "PP_Owner_Entity": {"en": ["Standardized owner entity"]},
+      "PP_Owner_Mestiere": {"en": ["Owner's occupation"]},
+      "PP_Owner_Title_Categories": {"en": ["Owner title categories"]},
+      "PP_Function_TOP": {"en": ["Top-level function"]},
+      "PP_Function_MID": {"en": ["Standardized function"]},
+      "PP_Function_PROPERTY": {"en": ["Property function"]},
+      "PP_Function_GEOMETRY": {"en": ["Function geometry class"]},
+      "PP_Bottega_STD": {"en": ["Standardized shop"]},
+      "PP_Bottega_COUNT": {"en": ["Shop count"]},
+      "PP_Bottega_TRAD": {"en": ["Traditional shop category"]},
+      "PP_Bottega_METACATEGORY": {"en": ["Shop metacategory"]},
+      "INDEX_Owner_Symbols": {"en": ["Owner index symbols"]},
+      "INDEX_Function_Symbols": {"en": ["Function index symbols"]},
+      "INDEX_Owner_Index1": {"en": ["Owner index form 1"]},
+      "INDEX_Owner_Index2": {"en": ["Owner index form 2"]},
+      "path_img": {"en": ["JPEG or PNG image path"]},
+      "tif_path_img": {"en": ["TIF image path"]},
+      "bibliographic_reference": {"en": ["Bibliographic reference"], "fr": ["Référence bibliographique"], "it": ["Riferimento bibliografico"]}
+    }
+  }
+}
