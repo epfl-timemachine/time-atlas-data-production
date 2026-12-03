@@ -50,7 +50,6 @@ from timeatlas.RDEModel import (  # noqa: E402
     HistoricalRecord,
     MultiLingualValue,
     Observation,
-    PointOfInterest,
     RDETimeRange,
     UUIDManager,
 )
@@ -553,10 +552,6 @@ def main() -> None:
             )
 
     referenced_geometries = [geometry_by_feature[feature_id] for feature_id in sorted(used_feature_ids)]
-    collection = RDECollection(
-        historical_records + observations + referenced_geometries + [dataset]
-    )
-    # pois = collection.aggregate_observations_into_points_of_interest()
     validation_collection = RDECollection(historical_records + observations + referenced_geometries + [dataset])
     validation_collection.validate_data()
     validation_collection.save_rde_to_files(

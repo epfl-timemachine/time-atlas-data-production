@@ -181,7 +181,7 @@ class SyncSchemasTests(unittest.TestCase):
         sync_schemas.check_destination(self.manifest, self.destination)
 
     def test_production_profile_rebuilds_only_the_locked_schema_set(self):
-        profile = {**copy.deepcopy(self.release), "profile": "production-v1"}
+        profile = {**copy.deepcopy(self.release), "profile": "production-v2"}
         obsolete = "rde/obsolete.schema.json"
         obsolete_id = sync_schemas.BASE_URI + "obsolete.schema.json"
         self.schemas[obsolete] = json.dumps({

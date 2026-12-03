@@ -59,6 +59,9 @@ class DatasetStreamsTests(unittest.TestCase):
                            "part_of_point_of_interest": None}
             save(folder, "observations.json", "observation", observation)
             save(root / "maps" / "sample", "geometries.json", "geometry", {"id": "g1"}, {"id": "g2"})
+            for legacy_folder in (folder, root / "pois"):
+                old_points = save(legacy_folder, "points_of_interest.json", "point_of_interest", {"id": "old"})
+                self.assertFalse(should_include_file(old_points, root))
             index = shared_index(root)
             dataset = current_dataset(folder)
             path, counts, external = write_package(folder, root / "streams", index, dataset)
@@ -69,7 +72,18 @@ class DatasetStreamsTests(unittest.TestCase):
             self.assertEqual([e["rde_objects"][0]["id"] for e in envelopes[1:12]],
                              [f"h{i}" for i in range(1, 12)])
             self.assertEqual(envelopes[1]["related_dataset_slugs"], ["sample"])
-            for invalid in (dict(observation, part_of_point_of_interest=True),
+            for participation in (True, False, "legacy-uuid", None):
+                save(folder, "observations.json", "observation",
+                     dict(observation, part_of_point_of_interest=participation))
+                path, counts, external = write_package(folder, root / "streams", index, dataset)
+                self.assertEqual(external, {})
+                self.assertNotIn("point_of_interest", counts)
+                objects = [obj for line in path.read_text().splitlines()
+                           for obj in json.loads(line)["rde_objects"] if obj["rde_type"] == "observation"]
+                self.assertEqual(objects, [dict(observation, rde_type="observation", part_of_point_of_interest=participation)])
+            package = path.read_bytes()
+            for invalid in (dict(observation, part_of_point_of_interest=1),
+                            {k: v for k, v in observation.items() if k != "part_of_point_of_interest"},
                             dict(observation, historical_record="missing")):
                 save(folder, "observations.json", "observation", invalid)
                 with self.assertRaises(ValueError):

@@ -167,9 +167,6 @@ df_flat['img_path'] = df_flat['Contract ID'].apply(lambda v: contracts_ids_to_im
 
 grz_to_loc = pd.read_csv(join(GARZONI_DATA_SRC, 'grz_parish_to_geometry_id_and_church_coordinates.csv'))
 
-# note that poi are still generated here for legacy reasons, as the script was built with obs being derived for poi rather than the reverse. 
-# However they are not saved, and the poi from the merge_obs script are the one that will link the obs from this dataset.
-grz_to_loc['poi_uuid'] = grz_to_loc.apply(lambda v: make_uuid_from_row_selection(VTM_UUID5_NS, v, ['church_coordinate']), axis=1)
 
 def parse_coordinates(coord:str) -> Point:
     c1, c2 = coord.split(' ')
@@ -177,9 +174,10 @@ def parse_coordinates(coord:str) -> Point:
     lon = float(c2.replace(')', ''))
     return Point(lat, lon)
 
+grz_to_loc["location_key"] = grz_to_loc["church_coordinate"]
 grz_to_loc['church_coordinate'] = grz_to_loc['church_coordinate'].apply(parse_coordinates)
 
-# we link the PoI to the HR as we can use it later as key to link the HR to the geometries and generate the osb which have the same coordinates as the PoI
+# Keep the source coordinate key to look up the observation coordinates and geometry.
 parish_loc_cols = [c for c in location_cols if 'Parish' in c]
 parish_id_suffix = ' parish id'
 for l in parish_loc_cols:
@@ -190,7 +188,7 @@ for i, r in df_flat.iterrows():
         curr_val = r[l]
         if type(curr_val) is str and curr_val:
             if curr_val in grz_to_loc['grz_parish'].values:
-                df_flat.at[i, l+parish_id_suffix] = grz_to_loc[grz_to_loc['grz_parish'] == curr_val].iloc[0]['poi_uuid']
+                df_flat.at[i, l+parish_id_suffix] = grz_to_loc.loc[grz_to_loc["grz_parish"] == curr_val, "location_key"].iloc[0]
             else:
                 print(f"Could not find {curr_val} in the grz_to_loc dataframe")
 
@@ -206,18 +204,18 @@ df_flat['hr_uuid'] = df_flat.apply(lambda v: make_uuid_from_row_selection(VTM_UU
 # Obs. RDE Production
 # because of the cardinality of the different links between all data, we need to prepare dictionnary of uuid and generate the obs in two steps.
 geom_id_to_geom_uuid = gdf.groupby('id')['uuid'].apply(list).to_dict()
-poi_uuid_to_geom_id = grz_to_loc.set_index('poi_uuid')['geom_id'].to_dict()
-poi_uuid_to_geom_uuid = {k: geom_id_to_geom_uuid[v] for k,v in poi_uuid_to_geom_id.items() if v in geom_id_to_geom_uuid}
-poi_uuid_to_coord = grz_to_loc.set_index('poi_uuid')['church_coordinate'].to_dict()
-def produce_obs_from_uuid_geom_id_and_date(uuid:str, poi_uuid:str, hr_uuid: str,  date: tuple[str,str]) -> dict:
-    geom_uuid = poi_uuid_to_geom_uuid[poi_uuid]
+location_to_geom_id = grz_to_loc.set_index('location_key')['geom_id'].to_dict()
+location_to_geom_uuid = {k: geom_id_to_geom_uuid[v] for k,v in location_to_geom_id.items() if v in geom_id_to_geom_uuid}
+location_to_coord = grz_to_loc.set_index('location_key')['church_coordinate'].to_dict()
+def produce_obs_from_uuid_geom_id_and_date(uuid:str, location_key:str, hr_uuid: str,  date: tuple[str,str]) -> dict:
+    geom_uuid = location_to_geom_uuid[location_key]
     return produce_obs_obj(
         uuid,
         date,
         DS_UUID,
         hr_uuid,
         "apprenticeship",
-        coords=poi_uuid_to_coord[poi_uuid],
+        coords=location_to_coord[location_key],
         geometries_links=geom_uuid
     )
 

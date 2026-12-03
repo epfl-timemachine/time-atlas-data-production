@@ -240,12 +240,12 @@ class ValidateDataTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertEqual(output.getvalue().count("Error in "), 2)
 
-    def test_interrupt_applies_to_maps_and_pois(self):
+    def test_interrupt_applies_to_datasets_and_maps(self):
         self.write_lock()
-        for directory in ("datasets", "maps", "pois"):
+        for directory in ("datasets/sample", "maps"):
             (self.root / "rde" / directory).mkdir(parents=True)
         del self.content["name"]
-        for location in ("maps/example/map.json", "pois/poi.json"):
+        for location in ("maps/example/map.json", "datasets/sample/dataset.json"):
             with self.subTest(location=location):
                 target = self.root / "rde" / location
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -293,6 +293,19 @@ class ReleasedBundleTests(unittest.TestCase):
                 "geometry": {"type": "Point", "coordinates": [12.33, 45.44]},
             }],
         }
+
+    def test_observation_poi_participation(self):
+        observation = self.content["rde_objects"][1]
+        for value in (True, False, None, "d442c89f-0aa3-448c-b3eb-04d91bf82308"):
+            with self.subTest(value=value):
+                observation["part_of_point_of_interest"] = value
+                self.validator.validate(self.content)
+        observation["part_of_point_of_interest"] = 1
+        with self.assertRaises(ValidationError):
+            self.validator.validate(self.content)
+        del observation["part_of_point_of_interest"]
+        with self.assertRaises(ValidationError):
+            self.validator.validate(self.content)
 
     def test_every_released_reference_resolves_offline(self):
         references = []

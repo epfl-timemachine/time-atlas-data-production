@@ -18,15 +18,14 @@ else:
 RDE_ROOT = Path(__file__).resolve().parents[1] / "rde"
 TYPES = {
     "historical_records": "historical_record", "observations": "observation",
-    "points_of_interest": "point_of_interest", "geometries": "geometry",
+    "geometries": "geometry",
     "maps": "map", "layers": "layer",
 }
 # Legacy writers used both historical_records_1 and historical_records_[1].
 BATCH = re.compile(r"(.+?)_(?:([0-9]+)|\[([0-9]+)\])$")
 REFERENCES = {
     "historical_record": {"has_observations": "observation"},
-    "observation": {"historical_record": "historical_record", "has_geometries": "geometry",
-                    "part_of_point_of_interest": "point_of_interest"},
+    "observation": {"historical_record": "historical_record", "has_geometries": "geometry"},
     "geometry": {"part_of_layer": "layer"},
     "layer": {"map": "map"},
     "map": {"layers": "layer"},
@@ -78,7 +77,7 @@ def entity_id(obj):
 def shared_index(root):
     """Index IDs to envelope paths. A vector layer can contain unobserved features."""
     index = defaultdict(dict)
-    paths = list((root / "pois").glob("points_of_interest*.json"))
+    paths = []
     overlapping_shards = []
     for folder in sorted((root / "maps").glob("*/")):
         for path in sorted(folder.glob("*.json")):
@@ -125,7 +124,7 @@ def write_package(folder, output, index, dataset):
         if envelope["type_in_file"] != [kind]:
             raise ValueError(f"Unexpected envelope types {envelope['type_in_file']} for {kind}")
         header = {k: v for k, v in envelope.items() if k != "rde_objects"}
-        if kind in {"historical_record", "observation", "dataset", "point_of_interest"}:
+        if kind in {"historical_record", "observation", "dataset"}:
             header["related_dataset_slugs"] = [slug]
         stream.write(json.dumps(header, ensure_ascii=False, separators=(",", ":"))[:-1] + ',"rde_objects":[')
         for i, obj in enumerate(objects):
@@ -135,8 +134,11 @@ def write_package(folder, output, index, dataset):
                 raise ValueError(f"Duplicate ID or unexpected type for {kind} {uid} in {slug}")
             if kind == "historical_record" and fields["dataset"] != ds["id"]:
                 raise ValueError(f"Historical record {uid} belongs to another dataset")
-            if kind == "observation" and isinstance(fields["part_of_point_of_interest"], bool):
-                raise ValueError(f"Run PoI post-production for {slug} before exporting (observation {uid})")
+            if kind == "observation" and (
+                "part_of_point_of_interest" not in fields
+                or not isinstance(fields["part_of_point_of_interest"], (bool, str, type(None)))
+            ):
+                raise ValueError(f"Invalid or missing part_of_point_of_interest for observation {uid}")
             present[kind].add(uid)
             for field, ref_kind in REFERENCES.get(kind, {}).items():
                 refs = fields.get(field)
@@ -164,9 +166,8 @@ def write_package(folder, output, index, dataset):
             for kind in ("historical_record", "observation"):
                 if missing := wanted[kind] - present[kind]:
                     raise ValueError(f"{slug} is missing {len(missing)} referenced {kind} objects")
-            # Geometry files describe complete layers. Preserve their unobserved
-            # polygons too. PoI files may be shared by unrelated datasets.
-            for kind in ("geometry", "layer", "map", "layer", "point_of_interest"):
+            # Preserve complete geometry files, including unobserved polygons.
+            for kind in ("geometry", "layer", "map", "layer"):
                 by_path = defaultdict(set)
                 for uid in wanted[kind] - present[kind]:
                     if path := index[kind].get(uid):

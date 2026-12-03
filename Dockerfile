@@ -79,7 +79,6 @@ files = [
     ".github/skills/timeatlas-output-file-format/SKILL.md",
 ]
 methods = [
-    "aggregate_observations_into_points_of_interest",
     "save_rde_to_files",
     "validate_data",
 ]

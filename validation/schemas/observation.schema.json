@@ -26,13 +26,10 @@
       "type": "string"
     },
     "part_of_point_of_interest": {
-      "oneOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
+      "type": [
+        "boolean",
+        "string",
+        "null"
       ]
     },
     "geometry": {
@@ -61,5 +58,5 @@
     "rde_type",
     "id"
   ],
-  "additionalProperties":false
+  "additionalProperties": false
 }

@@ -7,9 +7,8 @@ utils/iiif.
 
 UUID seeds for HistoricalRecord, Observation, Manifest, and Collection objects
 replicate the legacy script so RDE object identifiers stay identical between v1
-and v2 runs. Observations are intentionally written with the unresolved
-``part_of_point_of_interest=True`` flag; the global POI merge step resolves
-those flags later in the full production pipeline.
+and v2 runs. Observations request backend PoI aggregation with
+``part_of_point_of_interest=True``.
 """
 
 from __future__ import annotations

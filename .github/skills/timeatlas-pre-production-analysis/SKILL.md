@@ -48,7 +48,7 @@ Identify which of the following cases applies, as they require different product
 
 **Do not assume every dataset needs RDE Geometry, Map, or Layer objects.** First decide whether the source geometry is a reusable/vector layer in its own right, or whether it is only the coordinate evidence for observations. If the source contains only point locations that are equivalent to observation coordinates, generate observations directly; do **not** generate map/layer/geometries just to mirror those points.
 
-**Do not generate PoIs in dataset-specific production scripts.** PoIs are produced and reconciled by the dedicated PoI/observation merge workflow, not by individual `rde/datasets/<dataset-slug>/produce_*.py` scripts. In dataset scripts, leave `Observation.part_of_point_of_interest` unset/`None` unless you are intentionally referencing an already-existing PoI UUID supplied by a separate authoritative process.
+Set `Observation.part_of_point_of_interest=True` when the observation should contribute to an interactive PoI. Use `False` or `None` for spatial indexing alone. The backend groups participating observations by coordinates during import.
 
 ### Case A: Source has polygon/area geometries (GeoJSON or Shapefile)
 Observations must be **derived** from the geometry — the observation coordinate is the centroid (constrained to inside the polygon).
@@ -259,12 +259,11 @@ Run through these checks and note the answers:
 [ ] Geometry type: polygon / point coordinates / none / mixed
 [ ] Obs derived from geometry centroid, or taken directly from coords?
 [ ] Does this dataset actually need Geometry/Map/Layer RDEs, or are source points only observation coordinates?
-[ ] Confirm the dataset script does not generate PoIs directly
+[ ] Identify observations that should participate in a backend PoI
 [ ] HR:Obs cardinality: 1:1 / N:1 / 1:N
 [ ] Unique identifier column confirmed as unique
 [ ] Time range: uniform (from config) or per-record (from source columns)
 [ ] Fields with nullable values identified
-[ ] Confirm the dataset script does not generate PoIs directly
 [ ] Paradata class for each field determined (m / sa / a)
 [ ] Main and sublabel identify the HR with complementary, reader-facing metadata
 [ ] Neither label contains dates, years, date ranges, temporal precision, or date comments

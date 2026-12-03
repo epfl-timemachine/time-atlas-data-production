@@ -1600,9 +1600,6 @@ def generate_dataset(
         f"Generated {stats.records:,} historical records, "
         f"{stats.observations:,} raw observations, and {manifest_count:,} IIIF manifests."
     )
-    print(
-        "Run the post-production observation aggregation before schema/strict validation."
-    )
 
 
 def refresh_iiif_manifests(parser: PostcardParser, context: ProductionContext) -> None:
@@ -1656,24 +1653,23 @@ def refresh_dataset_envelope(context: ProductionContext) -> None:
 
 
 def validate_generated_rdes() -> None:
-    """Run strict in-memory relationship and UUID validation after aggregation."""
+    """Run strict in-memory relationship and UUID validation."""
 
     required = [
         BASE_DIR / "datasets.json",
         BASE_DIR / "observations.json",
-        BASE_DIR / "points_of_interest.json",
     ]
     missing = [path for path in required if not path.exists()]
     if not any(BASE_DIR.glob("historical_records*.json")):
         missing.append(BASE_DIR / "historical_records_*.json")
     if missing:
         raise FileNotFoundError(
-            "Strict validation requires post-production aggregation; missing "
+            "Missing required provider outputs: "
             f"{missing}"
         )
-    collection = RDECollection.read_rde_from_files(str(BASE_DIR))
+    collection = RDECollection.read_rde_from_files(str(BASE_DIR), rde_types=[Dataset, HistoricalRecord, Observation])
     counts = Counter(type(rde).__name__ for rde in collection.rdes)
-    collection.validate_data()
+    collection.validate_data(allow_unresolved_poi=True)
     print(f"Strict TimeAtlas RDE validation passed: {dict(counts)}")
 
 
@@ -1700,7 +1696,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--validate-rdes-only",
         action="store_true",
-        help="Strictly validate already-generated and post-processed RDE files.",
+        help="Strictly validate the generated provider RDE files.",
     )
     parser.add_argument(
         "--iiif-only",

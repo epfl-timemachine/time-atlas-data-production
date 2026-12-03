@@ -10,7 +10,7 @@ Rely on existing libraries and functions whenever possible, including pandas, ge
 Always follow the TimeAtlas dataset lifecycle in this order:
 
 1. **Pre-production** — analyze the source and plan the RDE model using `.github/skills/timeatlas-pre-production-analysis/SKILL.md`.
-2. **Post-production** — after producing the dataset files, aggregate/resolve derived entities and validate them using `.github/skills/timeatlas-post-production-steps/SKILL.md`.
+2. **Post-production** — after producing the dataset files, validate the provider files and package the dataset using `.github/skills/timeatlas-post-production-steps/SKILL.md`.
 3. **Import** — only after post-production succeeds, import, publish, and verify the dataset on the target backend using `.github/skills/timeatlas-import-dataset/SKILL.md`.
 
 Do not begin an import before the pre-production and post-production phases have completed successfully.
@@ -59,7 +59,7 @@ Do not begin an import before the pre-production and post-production phases have
 ├── rde/                              # Output: Generated Research Data Entities
 │   ├── datasets/                     # Dataset entity JSON files
 │   ├── maps/                         # Map entity JSON files
-│   └── pois/                         # Point of Interest entity JSON files
+│   └── streams/                      # Validated dataset packages
 │
 ├── utils/                            # Utility scripts and tools
 │   ├── data_modeling.py             # Core data modeling functions

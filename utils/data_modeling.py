@@ -18,9 +18,8 @@ import typing
 from collections import Counter
 from datetime import datetime as dt
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'time-atlas-python')))
-from timeatlas.RDEModel import MetadataFieldConfig, RDEType, HistoricalRecord, Observation, PointOfInterest, Dataset, Map, LayerConfiguration, LayerConfigurationService, GeographicalExtent, Layer, FreeFormMetadata, DatasetConfiguration, Geometry, HeightInfo, MultiLingualValue, RDETimeRange
+from timeatlas.RDEModel import MetadataFieldConfig, RDEType, HistoricalRecord, Observation, Dataset, Map, LayerConfiguration, LayerConfigurationService, GeographicalExtent, Layer, FreeFormMetadata, DatasetConfiguration, Geometry, MultiLingualValue, RDETimeRange
 from timeatlas.TAEnums import LayerType, LAYER_TYPE_TO_ENUM, MetadataType, METADATA_TYPE_TO_ENUM, ParadataValues, PARADATA_VALUE_TO_ENUM
-from .get_terrain_and_building_heights import processing_points
 
 UNIVERSAL_CRS = "EPSG:4326"
 
@@ -187,7 +186,7 @@ def produce_obs_obj(uuid:str,
     time_range: a tuple of two strings representing the start and end time of the observation
     geometries_links: a list of the UUID of the geometries associated to the current observation
 
-    Note that no poi link are expected as they are patched later, by merging all observations based on their coordinates.
+    need_poi marks this observation for coordinate-based aggregation during backend import.
     '''
     return Observation(
         id =uuid,
@@ -195,20 +194,6 @@ def produce_obs_obj(uuid:str,
         has_geometries=geometries_links,
         historical_record=hr_uuid,
         part_of_point_of_interest=need_poi
-    ).to_dict()
-
-# deprecated, left for old version of the scripts to be working
-def produce_poi_obj(uuid:str, coordinate: Point, terrain_height: float, building_height: float) -> dict:
-    '''
-    returns the geometry object created as a dictionary
-    uuid: the UUID of the PoI
-    coordinate: the coordinate of the geometry
-    obs_uuid: the UUID of the observation aggregated under this PoI
-    '''
-    return PointOfInterest(
-        id=uuid,
-        geometry=coordinate,
-        height=HeightInfo(terrain=terrain_height, building=building_height)
     ).to_dict()
 
 MultiLingualDesc = dict[str, list[str]]
@@ -464,12 +449,6 @@ def save_data_file_if_different(fp:str,
         t_data = geodataframe_to_json(data)
         t_data = t_data['features']
         match tpe:
-            case RDEType.POI.value:
-                t_data = [PointOfInterest(
-                    id=f['properties']['id'],
-                    geometry=f['geometry'],
-                    height=HeightInfo(terrain = f['properties']['terrain_height'], building = f['properties']['building_height'])
-                ).to_dict() for f in t_data]
             case RDEType.GEOM.value:
                 t_data = [Geometry(
                     id=f['properties']['uuid'],

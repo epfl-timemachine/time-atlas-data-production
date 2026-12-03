@@ -5,7 +5,7 @@ Rewrite of produce_garzoni_data.py using the timeatlas library classes
 directly, without procedural wrappers from utils/data_modeling.
 
 UUID seeds replicate the legacy CSV-serialization strategy so Geometry, HR,
-Observation, Dataset, and external POI references remain stable.
+Observation, and Dataset identifiers remain stable.
 """
 
 import json
@@ -89,7 +89,7 @@ def assert_unique(values: list[str], label: str) -> None:
         raise ValueError(f"Duplicate {label} UUIDs: {duplicates[:10]}")
 
 
-def validate_unresolved_poi_collection(
+def validate_provider_collection(
     hrs: list[HistoricalRecord],
     obs_list: list[Observation],
     geometries: list[Geometry],
@@ -269,10 +269,7 @@ df_flat["img_path"] = df_flat["Contract ID"].apply(
 )
 
 grz_to_loc = pd.read_csv(os.path.join(GARZONI_DATA_SRC, "grz_parish_to_geometry_id_and_church_coordinates.csv"))
-grz_to_loc["poi_uuid"] = [
-    uuid_mgr._generate_uuid(csv_seed(row, ["church_coordinate"]))
-    for _, row in grz_to_loc.iterrows()
-]
+grz_to_loc["location_key"] = grz_to_loc["church_coordinate"]
 grz_to_loc["church_coordinate"] = grz_to_loc["church_coordinate"].apply(parse_coordinates)
 
 parish_loc_cols = [col for col in location_cols if "Parish" in col]
@@ -285,9 +282,7 @@ for idx, row in df_flat.iterrows():
         curr_val = row[loc_col]
         if type(curr_val) is str and curr_val:
             if curr_val in grz_to_loc["grz_parish"].values:
-                df_flat.at[idx, loc_col + parish_id_suffix] = (
-                    grz_to_loc[grz_to_loc["grz_parish"] == curr_val].iloc[0]["poi_uuid"]
-                )
+                df_flat.at[idx, loc_col + parish_id_suffix] = grz_to_loc.loc[grz_to_loc["grz_parish"] == curr_val, "location_key"].iloc[0]
             else:
                 print(f"Could not find {curr_val} in the grz_to_loc dataframe")
 
@@ -309,26 +304,26 @@ df_flat["hr_uuid"] = [
 ]
 
 # Observation RDE production.
-poi_uuid_to_geom_id = grz_to_loc.set_index("poi_uuid")["geom_id"].to_dict()
-poi_uuid_to_geom_uuid = {
-    poi_uuid: geom_id_to_geom_uuid[geom_id]
-    for poi_uuid, geom_id in poi_uuid_to_geom_id.items()
+location_to_geom_id = grz_to_loc.set_index("location_key")["geom_id"].to_dict()
+location_to_geom_uuid = {
+    location_key: geom_id_to_geom_uuid[geom_id]
+    for location_key, geom_id in location_to_geom_id.items()
     if geom_id in geom_id_to_geom_uuid
 }
-poi_uuid_to_coord = grz_to_loc.set_index("poi_uuid")["church_coordinate"].to_dict()
+location_to_coord = grz_to_loc.set_index("location_key")["church_coordinate"].to_dict()
 
 obs_list: list[Observation] = []
 for _, row in tqdm(df_flat.iterrows(), total=len(df_flat), desc="Observations"):
     for loc_col in parish_loc_cols:
         parish_id_col = loc_col + parish_id_suffix
         if row[parish_id_col]:
-            obs_uuid, poi_uuid = row[parish_id_col]
+            obs_uuid, location_key = row[parish_id_col]
             obs_list.append(
                 Observation(
                     id=obs_uuid,
                     historical_record=row.hr_uuid,
-                    geometry=poi_uuid_to_coord[poi_uuid],
-                    has_geometries=poi_uuid_to_geom_uuid[poi_uuid],
+                    geometry=location_to_coord[location_key],
+                    has_geometries=location_to_geom_uuid[location_key],
                     part_of_point_of_interest=True,
                 )
             )
@@ -390,8 +385,8 @@ dataset = Dataset.constructor_from_dataconfiguration_file_and_dataframe(
 )
 
 # Save.
-validate_unresolved_poi_collection(hrs, obs_list, geometries, dataset)
-print("Validation passed for dataset-owned references. Unresolved POI flags preserved.")
+validate_provider_collection(hrs, obs_list, geometries, dataset)
+print("Validation passed for dataset-owned references. PoI participation flags preserved.")
 
 full_collection = RDECollection(hrs + obs_list + [dataset] + geometries)
 full_collection.save_rde_to_files(MAP_FOLDER, overwrite=False, rde_types=[Geometry])

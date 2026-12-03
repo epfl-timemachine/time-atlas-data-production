@@ -29,10 +29,8 @@ if timeatlas_dir not in sys.path:
 from timeatlas.RDEModel import (  # noqa: E402
     Dataset,
     Geometry,
-    HeightInfo,
     HistoricalRecord,
     Observation,
-    PointOfInterest,
     RDETimeRange,
     UUIDManager,
 )
@@ -45,7 +43,6 @@ from timeatlas.production import (  # noqa: E402
     csv_seed,
 )
 from timeatlas.TAEnums import MetadataType  # noqa: E402
-from utils.get_terrain_and_building_heights import processing_points  # noqa: E402
 
 
 with open("dataproduction_config.json") as f:
@@ -162,26 +159,6 @@ dataset.version = "1.0"
 
 # 6. Validate and save
 full_collection = RDECollection(hrs + obs_list + [dataset] + geometries)
-points_of_interest = full_collection.aggregate_observations_into_points_of_interest()
-print(
-    f"Produced {len(points_of_interest)} points of interest from "
-    f"{len(obs_list)} observations."
-)
-
-poi_by_id = {poi.id: poi for poi in points_of_interest}
-poi_heights = processing_points(
-    gpd.GeoDataFrame(
-        {"poi_id": list(poi_by_id)},
-        geometry=[poi.geometry for poi in points_of_interest],
-        crs="EPSG:4326",
-    )
-)
-for _, row in poi_heights.iterrows():
-    poi_by_id[row.poi_id].height = HeightInfo(
-        terrain=float(row.terrain_height),
-        building=float(row.building_height),
-    )
-
 full_collection.validate_data()
 print("Validation passed.")
 
@@ -191,10 +168,7 @@ print(f"Saved {len(geometries)} geometries to {MAP_FOLDER}")
 full_collection.save_rde_to_files(
     DATA_FOLDER or ".",
     overwrite=False,
-    rde_types=[HistoricalRecord, Observation, PointOfInterest, Dataset],
+    rde_types=[HistoricalRecord, Observation, Dataset],
     dataset_slug=DS_SLUG,
 )
-print(
-    f"Saved {len(hrs)} HRs, {len(obs_list)} observations, "
-    f"{len(points_of_interest)} points of interest, and 1 dataset to current dir"
-)
+print(f"Saved {len(hrs)} HRs, {len(obs_list)} observations, and 1 dataset to current dir")

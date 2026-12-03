@@ -41,7 +41,6 @@ The filename must be the **plural lowercase snake_case** form of the RDE type, w
 | `historical_record` | `historical_records.json` |
 | `observation` | `observations.json` |
 | `geometry` | `geometries.json` |
-| `point_of_interest` | `points_of_interest.json` |
 
 ---
 
@@ -88,7 +87,7 @@ Observations must be stored as **plain JSON objects** with `geometry` as a direc
   "id": "...",
   "historical_record": "...",
   "has_geometries": [],
-  "part_of_point_of_interest": null,
+  "part_of_point_of_interest": true,
   "rde_type": "observation",
   "geometry": {
     "type": "Point",
@@ -96,6 +95,8 @@ Observations must be stored as **plain JSON objects** with `geometry` as a direc
   }
 }
 ```
+
+The backend derives PoIs from participating observations during import. Set `part_of_point_of_interest` to `true` for participation or to `false` or `null` for spatial indexing alone. Existing UUID strings also request participation.
 
 **WRONG — GeoJSON Feature/FeatureCollection wrapping:**
 ```json

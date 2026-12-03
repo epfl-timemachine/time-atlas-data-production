@@ -50,7 +50,7 @@ def validate_manifest(manifest):
         "source_commit", "source_dirty", "schema_dialect", "schema_base_uri",
         "files", "archive",
     }
-    if isinstance(manifest, dict) and manifest.get("profile") == "production-v1":
+    if isinstance(manifest, dict) and manifest.get("profile") in ("production-v1", "production-v2"):
         fields.add("profile")
     if not isinstance(manifest, dict) or set(manifest) != fields:
         raise ValueError("Manifest must contain exactly the manifest v1 fields")
@@ -111,13 +111,17 @@ def _verify_schema(data, entry, name):
         raise ValueError(f"Schema dialect mismatch: {name}")
 
 
-def production_schema(name, content, files):
+def production_schema(name, content, files, profile):
     """Select the production model from the pinned upstream schema bundle."""
     common = {"id", "rde_type", "slug", "name", "start_time", "end_time", "metadata", "version"}
     if name == "rde/dataset.schema.json":
         fields = common | {"creation_time", "sources", "configuration"}
     elif name == "rde/map.schema.json":
         fields = common | {"thumbnail", "layers", "extent"}
+    elif name == "rde/observation.schema.json" and profile == "production-v2":
+        schema = _json(content)
+        schema["properties"]["part_of_point_of_interest"] = {"type": ["boolean", "string", "null"]}
+        return json.dumps(schema, indent=2).encode()
     elif name == "rde/file.schema.json":
         schema = _json(content)
         properties = schema["properties"]
@@ -184,7 +188,7 @@ def read_archive(manifest, archive_path=None):
             if "profile" in manifest:
                 if name not in manifest["files"]:
                     continue
-                content = production_schema(name, content, manifest["files"])
+                content = production_schema(name, content, manifest["files"], manifest["profile"])
                 _verify_schema(content, manifest["files"][name], name)
             schemas[name.removeprefix("rde/")] = content
     return schemas

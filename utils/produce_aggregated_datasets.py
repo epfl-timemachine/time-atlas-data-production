@@ -10,7 +10,7 @@ DATA_FOLDER = 'aggregated_data'
 # viva la programación funcional
 flat_map = lambda f, xs: (y for ys in xs for y in f(ys))
 all_data_files = list(map(str, flat_map(lambda r: Path(os.path.join(r, 'data')).rglob('*json'), ROOTS)))
-geoms_types = ['_geometries_', '_obs_', '_poi_']
+geoms_types = ['_geometries_', '_obs_']
 
 def aggregate_geojson_into_a_single_file(fps: list[str], save_fp:str, rde_type:str) -> None:
     geojson_fps = list(filter(lambda s: rde_type in s, fps))

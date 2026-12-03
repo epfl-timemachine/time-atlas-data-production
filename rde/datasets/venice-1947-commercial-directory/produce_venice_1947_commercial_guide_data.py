@@ -4,7 +4,7 @@ The source CSV contains one geocoded commercial entry per row and no durable
 record identifier. Deterministic UUIDs therefore use the 1-based source-row
 number from the checksum-pinned CSV snapshot. Each row produces one Historical
 Record and one point Observation. Points of Interest are intentionally deferred
-to the repository's post-production aggregation workflow.
+to backend import.
 """
 
 from __future__ import annotations

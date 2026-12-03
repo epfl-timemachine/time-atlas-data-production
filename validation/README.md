@@ -13,8 +13,9 @@ The shared source is
 [time-atlas-json-schema](https://github.com/epfl-timemachine/time-atlas-json-schema).
 This repository derives its production schemas from the official
 [`v1.0.0` release](https://github.com/epfl-timemachine/time-atlas-json-schema/releases/tag/v1.0.0).
-The `production-v1` profile in `sync_schemas.py` selects the supported entity
-schemas, Dataset and Map fields, and envelope types. The lock records the
+The `production-v2` profile in `sync_schemas.py` selects the supported entity
+schemas, Dataset and Map fields, and envelope types. Observation validation accepts
+boolean PoI participation flags, null, and legacy string references. The lock records the
 upstream source commit and archive checksum alongside the hashes of the
 resulting production schemas. Validation checks the installed files offline.
 

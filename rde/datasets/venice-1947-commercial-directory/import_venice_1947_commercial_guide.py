@@ -17,7 +17,6 @@ from timeatlas import (
     Dataset,
     HistoricalRecord,
     Observation,
-    PointOfInterest,
     RDECollection,
     TimeAtlasImportClient,
 )
@@ -29,7 +28,6 @@ EXPECTED_COUNTS = {
     Dataset: 1,
     HistoricalRecord: 16_391,
     Observation: 16_391,
-    PointOfInterest: 6_457,
 }
 
 
@@ -67,7 +65,7 @@ def authenticated_global_get(client: TimeAtlasImportClient, path: str) -> dict:
 
 
 def load_and_audit_collection(dataset_dir: Path):
-    collection = RDECollection.read_rde_from_files(str(dataset_dir))
+    collection = RDECollection.read_rde_from_files(str(dataset_dir), rde_types=list(EXPECTED_COUNTS))
     counts = Counter(type(item) for item in collection.rdes)
     for rde_class, expected_count in EXPECTED_COUNTS.items():
         actual_count = counts[rde_class]
@@ -83,17 +81,12 @@ def load_and_audit_collection(dataset_dir: Path):
 
     records = {item.id: item for item in collection.rdes if isinstance(item, HistoricalRecord)}
     observations = {item.id: item for item in collection.rdes if isinstance(item, Observation)}
-    points = {item.id: item for item in collection.rdes if isinstance(item, PointOfInterest)}
 
     sample_record = records[sorted(records)[0]]
     sample_observation_id = ref_id(sample_record.has_observations[0])
     sample_observation = observations[sample_observation_id]
-    sample_point_id = ref_id(sample_observation.part_of_point_of_interest)
-    if sample_point_id not in points:
-        raise AssertionError("Sample Observation does not resolve to a serialized PoI")
-
-    collection.validate_data()
-    return collection, dataset, sample_record, sample_observation, points[sample_point_id]
+    collection.validate_data(allow_unresolved_poi=True)
+    return collection, dataset, sample_record, sample_observation
 
 
 def iiif_companions(dataset_dir: Path) -> tuple[list[tuple[Path, str]], str, str]:
@@ -120,7 +113,6 @@ def verify_served_resources(
     dataset: Dataset,
     sample_record: HistoricalRecord,
     sample_observation: Observation,
-    sample_point: PointOfInterest,
     manifest_id: str,
     collection_id: str,
     visibility: str,
@@ -152,28 +144,26 @@ def verify_served_resources(
     served_observation = authenticated_global_get(
         client, f"observations/{sample_observation.id}"
     )
-    served_point = client._request(
-        "get", f"points-of-interest/{sample_point.id}", {200}
-    )
+    observation_data = unwrap(served_observation)["properties"]
+    point_link = observation_data.get("part_of_point_of_interest")
+    if not point_link:
+        raise AssertionError("Expected a backend PoI link for the sample observation")
+    point_id = point_link.rstrip("/").rsplit("/", 1)[-1]
+    served_point = authenticated_global_get(client, f"points-of-interest/{point_id}")
 
     if response_uuid(served_record) != sample_record.id:
         raise AssertionError("HistoricalRecord read-back returned the wrong UUID")
     if response_uuid(served_observation) != sample_observation.id:
         raise AssertionError("Observation read-back returned the wrong UUID")
-    if response_uuid(served_point) != sample_point.id:
+    if response_uuid(served_point) != point_id:
         raise AssertionError("PoI read-back returned the wrong UUID")
 
     record_data = unwrap(served_record)
-    observation_data = unwrap(served_observation)["properties"]
     point_data = unwrap(served_point)["properties"]
     if not contains_reference(record_data.get("has_observations"), sample_observation.id):
         raise AssertionError("HistoricalRecord read-back lost its Observation reference")
     if not str(observation_data.get("historical_record", "")).endswith(sample_record.id):
         raise AssertionError("Observation read-back lost its HistoricalRecord reference")
-    if not str(observation_data.get("part_of_point_of_interest", "")).endswith(
-        sample_point.id
-    ):
-        raise AssertionError("Observation read-back lost its PoI reference")
     if not contains_reference(point_data.get("observations"), sample_observation.id):
         raise AssertionError("PoI read-back lost its Observation reference")
 
@@ -188,7 +178,7 @@ def verify_served_resources(
         "dataset": dataset.id,
         "historical_record": sample_record.id,
         "observation": sample_observation.id,
-        "point_of_interest": sample_point.id,
+        "point_of_interest": point_id,
         "iiif_manifest": manifest_id,
         "iiif_collection": collection_id,
         "dataset_listing": True,
@@ -223,7 +213,7 @@ def main() -> None:
     if not args.api_url:
         raise ValueError("--api-url or TIMEATLAS_API_URL is required")
 
-    collection, dataset, record, observation, point = load_and_audit_collection(
+    collection, dataset, record, observation = load_and_audit_collection(
         args.dataset_dir.resolve()
     )
     companions, manifest_id, collection_id = iiif_companions(args.dataset_dir.resolve())
@@ -261,7 +251,6 @@ def main() -> None:
         dataset,
         record,
         observation,
-        point,
         manifest_id,
         collection_id,
         args.visibility,

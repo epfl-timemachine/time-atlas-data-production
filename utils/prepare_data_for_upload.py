@@ -27,7 +27,6 @@ FILENAMES_TO_KEEP = [
     'datasets.json',
     'layers.json',
     'map.json',
-    'points_of_interest.json'
 ]
 
 
@@ -116,7 +115,7 @@ def should_include_file(file_path, rde_path):
         # Any other location in datasets (deeper nesting) should be excluded
         return False
 
-    return parts[0] in {"maps", "pois"}
+    return parts[0] == "maps"
 
 
 def find_json_files(rde_path):

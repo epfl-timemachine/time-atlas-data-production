@@ -33,17 +33,14 @@ if timeatlas_dir not in sys.path:
 from timeatlas.DocumentModel import Annotation, Collection, Document, Page
 from timeatlas.RDEModel import (
     Dataset,
-    HeightInfo,
     HistoricalRecord,
     MultiLingualValue,
     Observation,
-    PointOfInterest,
     RDETimeRange,
     UUIDManager,
 )
 from timeatlas.TimeAtlas import RDECollection
 from timeatlas.production import datetime_from_int, csv_seed
-from utils.get_terrain_and_building_heights import processing_points
 
 IIIF_BASE_URL = "https://image-timemachine.epfl.ch/iiif/3"
 
@@ -209,23 +206,7 @@ dataset = Dataset.constructor_from_dataconfiguration_file_and_dataframe(
 
 # 6. Save RDE data
 full_collection = RDECollection(hrs + obs_list + [dataset])
-poi_list = full_collection.aggregate_observations_into_points_of_interest()
-if poi_list:
-    poi_by_id = {poi.id: poi for poi in poi_list}
-    poi_heights = processing_points(
-        gpd.GeoDataFrame(
-            {"poi_id": [poi.id for poi in poi_list]},
-            geometry=[poi.geometry for poi in poi_list],
-            crs="EPSG:4326",
-        )
-    )
-    # Height lookup sorts points by tile; match by UUID to retain their locations.
-    for row in poi_heights.itertuples():
-        poi_by_id[row.poi_id].height = HeightInfo(
-            terrain=float(row.terrain_height),
-            building=float(row.building_height),
-        )
-final_collection = RDECollection(hrs + obs_list + [dataset] + poi_list)
-final_collection.save_rde_to_files(".", overwrite=True, rde_types=[HistoricalRecord, Observation, Dataset, PointOfInterest])
+full_collection.validate_data()
+full_collection.save_rde_to_files(".", overwrite=True, rde_types=[HistoricalRecord, Observation, Dataset])
 Path("dataset.json").replace("datasets.json")
-print(f"Saved {len(hrs)} HRs, {len(obs_list)} observations, {len(poi_list)} PoIs with heights, 1 dataset -> .")
+print(f"Saved {len(hrs)} HRs, {len(obs_list)} observations and 1 dataset -> .")

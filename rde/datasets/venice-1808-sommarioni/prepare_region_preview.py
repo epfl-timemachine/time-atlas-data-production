@@ -237,31 +237,9 @@ def resources(output):
         write(output/"maps"/MAP/(fn+".json"),m)
 
 
-def package_points(output):
-    # Stage the shared PoI envelope at the cross-dataset scope. An envelope carrying
-    # related_dataset_slugs in pois/ is excluded from both scans by the local importer.
-    path = output/"pois/points_of_interest.json"
-    envelope = read(path)
-    envelope.pop("related_dataset_slugs",None)
-    ids = {p["id"]:ident("point/"+p["id"]) for p in envelope["rde_objects"]}
-    for p in envelope["rde_objects"]:
-        p["id"] = ids[p["id"]]
-    write(path,envelope)
-    path = output/"datasets"/SLUG/"observations.json"
-    observations = read(path)
-    for row in observations["rde_objects"]:
-        row["part_of_point_of_interest"] = ids[row["part_of_point_of_interest"]]
-    write(path,observations)
-
-
 def validate_package(output):
     dataset = output/"datasets"/SLUG
-    pois = output/"pois"
-    subprocess.run([sys.executable, "merge_obs.py", "--dataset-dir", str(dataset),
-                    "--only-boolean-candidates", "--skip-height-enrichment", "--output-dir", str(pois)],
-                   cwd=ROOT/"rde/pois", check=True)
-    package_points(output)
-    directories = [dataset, output/"maps"/MAP, pois]
+    directories = [dataset, output/"maps"/MAP]
     files = [f for directory in directories for f in sorted(directory.glob("*.json"))]
     subprocess.run([sys.executable, "validate_data.py", "--error_interrupt",
                     *[arg for f in files for arg in ("--file", str(f))]], cwd=ROOT/"validation", check=True)

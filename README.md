@@ -94,38 +94,21 @@ An "observsation" (obs) is the space time representation of the information reco
         "<geometry_link_n>"
     ], 
     "historical_record": "<hr_link>",
-    "part_of_point_of_interest": "<poi_link>",
+    "part_of_point_of_interest": true,
     "geometry": { 
         "type": "Point", 
-        "coordinates": ["<lat>", "<lon>"]
+        "coordinates": ["<longitude>", "<latitude>"]
     } 
 }
 ```
 * `has_geometries`: List of UUID of the geometry tied to the current observation (if any). Not all observations can have geometries and as such this field can be null.
 * `historical_record`: UUID, link of the HR that establish the existence of the current Obs. An Obs cannot exist without a historical record attesting its existence, this field should never be null. 
-* `part_of_point_of_interest`: link to the PoI associated with the Obs. It can be empty, in the case of unprecisely geolocated document that still needs some vague spatial indexing through it. (for instance a postcard that was located at the city level, will have for its observation's geometry the centroid of such city, without points of interest).
+* `part_of_point_of_interest`: Set this field to `true` to include the observation in a PoI at its coordinates. Use `false` or `null` for spatial indexing alone, for example when a postcard is located only at a city centroid. Legacy UUID strings also request participation.
 * `geometry`: GPS coordinates of the Observation. Although the Observations are not displayed by the frontend on the base map (this duty is reserved to the PoI), it is still useful for spatial indexing and unprecise geoindexing of records. 
 
-If no Point of Interest exist in any dataset that could "hold" the current Obs, a new PoI is specifically created for it.
-
 #### Point of Interest (PoI)
-A "Point of Interest" is what has been observed by one or many observations from a single or many dataset, and relates to a coordinate handle of the observation to place on a map. They can be pointed by multiple Observations from different dataset, acting as an aggregate by virtue of having observation located on the same exact coordinate space.
 
-```json
-{
-    "id": "<uuid>", 
-    "rde_type": "poi",
-    "terrain_height": "<float_value>",
-    "building_height": "<float_value>",
-    "geometry": { 
-        "type": "Point", 
-        "coordinates": ["<lat>", "<lon>"]
-    } 
-}
-```
-
-* `geometry`: tuple of float under the `coordinates` field, representing the GPS coordinate of the PoI. It can be derived from the coordinates from all the Obs that "point" to the current PoI
-* `terrain_height` & `building_height`: elevation information about the current point, separated between the terrain and building height, both expressed in meters. This information is generally reference by the system and stems from Maptiler's Database. This is used by the interface to correctly place the PoI in the 3D vision mode. 
+During import the backend creates or reuses a Point of Interest for participating observations at the same coordinates. Observations from multiple datasets can share a PoI. Providers supply observation coordinates and the participation field. The imported observation exposes the link to the backend-assigned PoI.
 
 #### Geometry
 A "Geometry" entity is the mathematical representation of a physical location described as a set of GPS coordinates. It can represent the parcel of a building, a street, a courtyard, a parish, or any arbitrary zone representing a geographical area which is tied to an Observation and the Historical Record documenting it. It can also exist without being referenced by a record, it will as such only exist in the system as part of a Layer object of type "vector".
@@ -414,8 +397,7 @@ present in the image.
 
 The build ends with a smoke test that mirrors the modeling agent's start-up
 probe: it imports `geopandas`, `rasterio` and `timeatlas`, checks that
-`RDECollection` exposes `aggregate_observations_into_points_of_interest`,
-`save_rde_to_files` and `validate_data`, and
+`RDECollection` exposes `save_rde_to_files` and `validate_data`, and
 checks that `AGENTS.md` and the pre-production-analysis and output-file-format
 skills are present and non-empty under `/workspace`. The build fails if any of
 them is missing. It also verifies and loads the vendored RDE schemas against
@@ -523,8 +505,7 @@ backend running on the host. On Linux, add
 The container is suitable for producing and validating data without any backend
 credentials. Supplying TimeAtlas credentials merely makes an optional import
 possible; it does not trigger one. Agents must follow the lifecycle in
-`AGENTS.md`: pre-production analysis, production, post-production aggregation and
-validation, and only then an explicitly authorized backend import. Code can load
+`AGENTS.md`: pre-production analysis, production, post-production validation and packaging, and only then an explicitly authorized backend import. Code can load
 the import settings as follows:
 
 ```python
@@ -557,7 +538,7 @@ Then
 
 ### Unified dataset streams
 
-The host pipeline writes one `rde/streams/<dataset-slug>.jsonl` package per dataset after PoI aggregation. Each line is a complete TimeAtlas RDE envelope. Numbered record and observation shards retain their order. Packages include the dataset's local entities, complete referenced geometry files, and available shared layers, maps and PoIs. When packaging older files, the exporter and upload-preparation script retain the fields declared by the current Dataset and Map schemas. The exporter reports missing shared entities and UUIDs used by multiple RDE types. IIIF manifests and annotations retain their own publication formats.
+The host pipeline writes one `rde/streams/<dataset-slug>.jsonl` package per dataset after validation. Each line is a complete TimeAtlas RDE envelope. Numbered record and observation shards retain their order. Packages include the dataset's local entities, complete referenced geometry files, and available shared layers and maps. When packaging older files, the exporter and upload-preparation script retain the fields declared by the current Dataset and Map schemas. The exporter reports missing shared entities and UUIDs used by multiple RDE types. IIIF manifests and annotations retain their own publication formats.
 
 To package finalized outputs without rerunning the producers, run the following from the repository root. Omit the dataset directory to include every generated production and demo dataset.
 

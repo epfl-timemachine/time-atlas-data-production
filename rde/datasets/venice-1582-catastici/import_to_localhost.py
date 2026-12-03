@@ -16,7 +16,7 @@ TIMEATLAS_DIR = REPO_ROOT / "time-atlas-python"
 if str(TIMEATLAS_DIR) not in sys.path:
     sys.path.insert(0, str(TIMEATLAS_DIR))
 
-from timeatlas.TimeAtlas import RDECollection  # noqa: E402
+from timeatlas import Dataset, Geometry, HistoricalRecord, Layer, Map, Observation, RDECollection  # noqa: E402
 from timeatlas.importing import TimeAtlasImportClient  # noqa: E402
 
 
@@ -25,10 +25,12 @@ MAP_DIR = REPO_ROOT / "rde" / "maps" / "venice-1740-parish"
 
 
 def load_collection() -> RDECollection:
-    dataset_rdes = RDECollection.read_rde_from_files(str(DATASET_DIR)).rdes
-    map_rdes = RDECollection.read_rde_from_files(str(MAP_DIR)).rdes
+    dataset_rdes = RDECollection.read_rde_from_files(
+        str(DATASET_DIR), rde_types=[Dataset, HistoricalRecord, Observation]
+    ).rdes
+    map_rdes = RDECollection.read_rde_from_files(str(MAP_DIR), rde_types=[Map, Layer, Geometry]).rdes
     collection = RDECollection(dataset_rdes + map_rdes)
-    collection.validate_data()
+    collection.validate_data(allow_unresolved_poi=True)
     return collection
 
 
@@ -58,7 +60,6 @@ def verify_publication(collection: RDECollection) -> dict:
     dataset_id = first_id(collection, "Dataset")
     hr_id = first_id(collection, "HistoricalRecord")
     observation_id = first_id(collection, "Observation")
-    poi_id = first_id(collection, "PointOfInterest")
     map_id = first_id(collection, "Map")
 
     manifest_path = next((DATASET_DIR / "iiif" / "manifests").glob("*.json"))
@@ -71,6 +72,10 @@ def verify_publication(collection: RDECollection) -> dict:
     dataset = public_json(session, f"datasets/{dataset_id}")
     hr = public_json(session, f"historical-records/{hr_id}")
     observation = public_json(session, f"observations/{observation_id}")
+    point_link = observation.get("data", observation)["properties"].get("part_of_point_of_interest")
+    if not point_link:
+        raise RuntimeError("Expected a backend PoI link for the sample observation")
+    poi_id = point_link.rstrip("/").rsplit("/", 1)[-1]
     poi = public_json(session, f"points-of-interest/{poi_id}")
     map_data = public_json(session, f"maps/{map_id}")
     manifest = public_json(session, f"iiif/3/manifest/{manifest_id}")

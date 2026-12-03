@@ -68,27 +68,18 @@ run_scripts_in_directory "rde/maps"
 # Step 3: Run scripts in rde/datasets
 run_scripts_in_directory "rde/datasets" "ludus-data" "switzerland-qbuildings"
 
-# Step 4: Run script in rde/pois
-cd rde/pois
-echo "Generating Points of Interests object from the observations"
-python3 merge_obs.py --only-boolean-candidates
-echo ""
-cd - > /dev/null
-
-# Package the resolved dataset envelopes and their available shared RDEs.
-python3 utils/export_dataset_streams.py
-
 # Inform success
 echo "Data generation completed successfully."
 
-# Step 5: Validate data
+# Step 4: Validate data
 pip install -r validation/requirements.txt
 cd validation
 # Propagate schema-lock and data validation failures to the caller.
 python3 validate_data.py || exit $?
 
-# Deactivate the project virtual environment
 cd - > /dev/null
-deactivate
-
 echo "Data validation completed successfully."
+
+# Step 5: Package the validated dataset envelopes and shared map resources.
+python3 utils/export_dataset_streams.py
+deactivate
