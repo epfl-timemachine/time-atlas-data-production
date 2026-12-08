@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - 'validation/**'
+      - 'scripts/sync_schemas.py'
       - '.github/workflows/validation.yml'
   push:
     branches:
       - main
     paths:
       - 'validation/**'
+      - 'scripts/sync_schemas.py'
       - '.github/workflows/validation.yml'
   workflow_dispatch:
 
@@ -37,7 +39,7 @@ jobs:
       - name: Check the pinned bundle and run offline regression tests
         run: |
           source data-production-venv/bin/activate
-          python validation/sync_schemas.py \
+          python scripts/sync_schemas.py \
             --manifest validation/rde-schemas.lock.json \
             --destination validation/schemas \
             --check

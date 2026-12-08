@@ -11,33 +11,36 @@ python -m pip install -r validation/requirements.txt
 
 The shared source is
 [time-atlas-json-schema](https://github.com/epfl-timemachine/time-atlas-json-schema).
-This repository derives its production schemas from the official
-[`v1.0.0` release](https://github.com/epfl-timemachine/time-atlas-json-schema/releases/tag/v1.0.0).
-The `production-v2` profile in `sync_schemas.py` selects the supported entity
-schemas, Dataset and Map fields, and envelope types. Observation validation accepts
-boolean PoI participation flags, null, and legacy string references. The lock records the
-upstream source commit and archive checksum alongside the hashes of the
-resulting production schemas. Validation checks the installed files offline.
+Data production pins the complete [v2.0.1 release](https://github.com/epfl-timemachine/time-atlas-json-schema/releases/tag/v2.0.1).
+`validation/rde-schemas.lock.json` is the published consumer manifest. It pins the source
+commit, the archive checksum, and the ID and checksum of each schema. The validator
+resolves schema references locally from this bundle.
 
-To reproduce the committed bundle from the release archive, run:
+A PoI may omit either or both height fields. Observations must include
+`part_of_point_of_interest`. Set it to `true` to request a backend PoI or to
+`false` or `null` to opt out. Legacy string references also validate.
+
+To reproduce the committed bundle, run the sync script from the release tag:
 
 ```sh
-python validation/sync_schemas.py \
+python scripts/sync_schemas.py \
   --manifest validation/rde-schemas.lock.json \
   --destination validation/schemas
 ```
 
-Pass `--archive /path/to/time-atlas-rde-schemas-1.0.0.tar.gz` to use a local
-copy. The sync tool verifies the release checksum, internal manifest and schema
-hashes before applying the profile. It verifies the derived hashes before
-replacing any installed schemas. A plain upstream manifest installs the full
-release and can be used to evaluate a candidate in a separate directory.
+For an offline installation, add `--archive /path/to/time-atlas-rde-schemas-2.0.1.tar.gz`.
+For future upgrades, download the selected release manifest, archive, and
+`SHA256SUMS`. Verify both downloads against the checksums and the manifest source
+commit against the tag. Copy the tag's `scripts/sync_schemas.py`, replace the lock
+with the published manifest, run sync, and test representative provider files.
+Review the lock, tool, and generated schemas together. See the
+[upstream consumer deployment instructions](https://github.com/epfl-timemachine/time-atlas-json-schema/blob/v2.0.1/Deployment.md#integrating-a-consumer).
 
 The validator checks the lock automatically before loading the default schemas.
 To check integrity without validating a dataset:
 
 ```sh
-python validation/sync_schemas.py \
+python scripts/sync_schemas.py \
   --manifest validation/rde-schemas.lock.json \
   --destination validation/schemas \
   --check

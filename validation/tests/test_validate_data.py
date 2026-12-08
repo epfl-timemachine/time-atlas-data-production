@@ -294,7 +294,7 @@ class ReleasedBundleTests(unittest.TestCase):
             }],
         }
 
-    def test_observation_poi_participation(self):
+    def test_released_observation_poi_reference(self):
         observation = self.content["rde_objects"][1]
         for value in (True, False, None, "d442c89f-0aa3-448c-b3eb-04d91bf82308"):
             with self.subTest(value=value):
@@ -306,6 +306,16 @@ class ReleasedBundleTests(unittest.TestCase):
         del observation["part_of_point_of_interest"]
         with self.assertRaises(ValidationError):
             self.validator.validate(self.content)
+
+    def test_released_poi_accepts_optional_numeric_heights(self):
+        point = {"id": "point-id", "rde_type": "point_of_interest",
+                 "geometry": {"type": "Point", "coordinates": [12.33, 45.44]}}
+        envelope = dict(self.content, type_in_file=["point_of_interest"])
+        for heights in ({}, {"terrain_height": 0}, {"building_height": 3.5},
+                        {"terrain_height": 0, "building_height": 3.5}):
+            self.validator.validate(dict(envelope, rde_objects=[dict(point, **heights)]))
+        with self.assertRaises(ValidationError):
+            self.validator.validate(dict(envelope, rde_objects=[dict(point, building_height="3.5")]))
 
     def test_every_released_reference_resolves_offline(self):
         references = []
